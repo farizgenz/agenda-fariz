@@ -16,6 +16,9 @@
   .hdr-btns{display:flex;gap:10px;justify-content:center;margin-top:14px}
   .hdr-btn{width:42px;height:42px;border-radius:50%;background:#fff;color:#052e12;display:flex;align-items:center;justify-content:center;border:none;cursor:pointer;box-shadow:0 6px 16px rgba(10,80,30,.35);text-decoration:none;padding:0}
   .hdr-btn.off{opacity:.5;filter:grayscale(1)}
+  .logout-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 26px;border:none;border-radius:999px;cursor:pointer;font:inherit;font-weight:700;color:#fff;background:linear-gradient(90deg,#b91c1c,#dc2626,#f97316,#dc2626,#b91c1c);background-size:260% 100%;animation:gradShift 6s linear infinite;box-shadow:0 10px 24px rgba(220,38,38,.45);transition:transform .2s ease,box-shadow .2s ease}
+  .logout-btn:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(220,38,38,.55)}
+  .logout-btn:active{transform:translateY(0)}
   .progress-block .sub{color:var(--text);font-size:14px;opacity:.92}
   .progress-block .progress{background:rgba(120,160,120,.35);margin-top:10px}
   .progress-block .progress>i{background:linear-gradient(90deg,#0a7a2e,#17b845,#a3e635)}
@@ -210,9 +213,11 @@ html[data-theme="light"] dialog{background:#f7fee7!important}
       <div id="authMsg" style="font-size:.88rem;margin-top:8px;color:#fca5a5"></div>
     </div>
     <div id="userBar" hidden style="margin:20px 0">
-      <span>Login sebagai <b id="userEmail"></b></span>
-      <span id="syncStatus" style="color:var(--muted);font-size:.88rem"> · tersambung ke cloud</span>
-      <button class="icon-btn" id="logoutBtn" style="margin-left:10px">Keluar</button>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+        <span>Login sebagai <b id="userEmail"></b></span>
+        <span id="syncStatus" style="color:#4ade80;font-size:.88rem;font-weight:600;background:rgba(74,222,128,.14);border:1px solid rgba(74,222,128,.4);padding:4px 12px;border-radius:999px">tersambung ke cloud &#10003;</span>
+        <button id="logoutBtn" type="button" class="logout-btn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Keluar</button>
+      </div>
     </div>
   </div>
   <div id="appContent">
