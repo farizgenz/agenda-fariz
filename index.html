@@ -162,6 +162,12 @@
   <button class="btn" id="addDailyBtn" style="margin-top:8px">+ Tambah kegiatan tanggal ini</button>
   </div>
   <div id="servisView" hidden>
+    <div class="spot-card" id="svcSpotCard">
+      <div class="spot-label">&#128295; Kilas Balik Servis &middot; berganti acak tiap 5 detik</div>
+      <div class="spot-body" id="svcSpotBody"><div class="spot-title">Memuat riwayat servis\u2026</div></div>
+      <div class="spot-bar"><div class="spot-bar-fill" id="svcSpotBarFill"></div></div>
+      <div class="spot-hint">Klik kartu ini untuk langsung membuka catatan servis kendaraan tersebut &rarr;</div>
+    </div>
     <h3 style="margin:4px 0 10px">Catatan Servis Kendaraan</h3>
     <div id="serviceList"></div>
     <div class="empty" id="serviceEmpty">Belum ada catatan servis. Tambahkan servis motor atau mobil pertamamu.</div>
@@ -559,11 +565,11 @@ function setTab(t){
 document.getElementById("tabHarian").addEventListener("click",()=>setTab("harian"));
 document.getElementById("tabServis").addEventListener("click",()=>setTab("servis"));
 function fmtKm(n){return n===""||n===null||n===undefined?"-":Number(n).toLocaleString("id-ID");}
-function renderServices(){
+function renderServices(){ if(typeof showSvcSpot==="function") showSvcSpot();
   const list=document.getElementById("serviceList"); if(!list) return;
   const arr=[...(services||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   document.getElementById("serviceEmpty").style.display=arr.length?"none":"";
-  list.innerHTML=arr.map(r=>`<div class="item"><div class="body">
+  list.innerHTML=arr.map(r=>`<div class="item" id="svc-row-${r.id}"><div class="body">
     <div class="title">${r.vtype==="Mobil"?"&#128663;":"&#127949;"} ${escSvc(r.vname||r.vtype)} <span class="meta">(${escSvc(r.vtype)})</span></div>
     <div class="meta">&#128197; ${r.date?new Date(r.date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}):"-"} &middot; &#128739; ${fmtKm(r.km)} km &middot; &#128205; ${escSvc(r.place||"-")}</div>
     <div class="note"><b>Yang diservis:</b> ${escSvc(r.details||"-")}</div>
@@ -608,6 +614,41 @@ document.getElementById("svcDetailsSel").addEventListener("change",e=>{
 document.getElementById("svcType").addEventListener("change",()=>{
   setupPicker("svcNameSel","svcName",uniqSvc("vname",document.getElementById("svcType").value),"");
 });
+let svcSpotPool=[], svcSpotIdx=-1, svcSpotTimer=null;
+function buildSvcSpot(){
+  const groups={};
+  (services||[]).forEach(r=>{ const k=(r.vtype||"")+"|"+(r.vname||""); (groups[k]=groups[k]||[]).push(r); });
+  svcSpotPool=Object.values(groups).map(recs=>{ recs.sort((a,b)=>(b.date||"").localeCompare(a.date||"")); return recs; });
+}
+function showSvcSpot(){
+  const body=document.getElementById("svcSpotBody"); if(!body) return;
+  buildSvcSpot();
+  if(!svcSpotPool.length){
+    body.innerHTML='<div class="spot-title">Belum ada riwayat servis</div><div class="spot-meta">Catatan servis motor dan mobilmu akan tampil bergantian di sini.</div>';
+    return;
+  }
+  let n=Math.floor(Math.random()*svcSpotPool.length);
+  if(svcSpotPool.length>1){ while(n===svcSpotIdx) n=Math.floor(Math.random()*svcSpotPool.length); }
+  svcSpotIdx=n;
+  const recs=svcSpotPool[n], head=recs[0];
+  const lines=recs.slice(0,4).map(r=>`&#128197; ${r.date?new Date(r.date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}):"-"} \u2014 ${escSvc(r.details||"-")}`).join("<br>");
+  const more=recs.length>4?`<br>+${recs.length-4} servis lainnya`:"";
+  body.style.opacity=0;
+  setTimeout(()=>{
+    body.innerHTML=`<div class="spot-title">${head.vtype==="Mobil"?"&#128663;":"&#127949;"} ${escSvc(head.vname||head.vtype)} <span style="font-size:.85rem;font-weight:600">(${escSvc(head.vtype)} \u00b7 ${recs.length}x servis)</span></div><div class="spot-meta">${lines}${more}</div>`;
+    body.style.opacity=1;
+  },200);
+  const fill=document.getElementById("svcSpotBarFill");
+  if(fill){ fill.classList.remove("run"); void fill.offsetWidth; fill.classList.add("run"); }
+}
+document.getElementById("svcSpotCard").addEventListener("click",()=>{
+  if(!svcSpotPool.length || svcSpotIdx<0) return;
+  const recs=svcSpotPool[svcSpotIdx]; if(!recs) return;
+  const el=document.getElementById("svc-row-"+recs[0].id);
+  if(el){ el.scrollIntoView({behavior:"smooth",block:"center"}); el.style.boxShadow="0 0 0 3px #ff2e88, 0 12px 32px rgba(0,10,60,.5)"; setTimeout(()=>{el.style.boxShadow="";},1800); }
+  if(svcSpotTimer){ clearInterval(svcSpotTimer); svcSpotTimer=null; }
+});
+svcSpotTimer=setInterval(showSvcSpot,5000);
 function openServiceDlg(id){
   svcEditId=id||null;
   const r=id?services.find(x=>String(x.id)===String(id)):null;
