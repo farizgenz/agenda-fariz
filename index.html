@@ -51,9 +51,23 @@
   <div class="progress-text" id="progText"></div>
 </div></header>
 <main class="wrap">
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+    <button class="icon-btn" id="prevDay">&larr; Kemarin</button>
+    <input type="date" id="datePick" style="flex:1;min-width:150px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;font:inherit">
+    <button class="icon-btn" id="nextDay">Besok &rarr;</button>
+    <button class="icon-btn" id="todayBtn">Hari ini</button>
+  </div>
   <div class="now-card" id="nowCard"></div>
+  <h3 style="margin:18px 0 10px">Jadwal rutin</h3>
   <div id="list"></div>
-  <div class="empty" id="empty" hidden>Belum ada agenda untuk hari ini. Tambahkan lewat tombol + Tambah Agenda.</div>
+  <div class="empty" id="empty" hidden>Belum ada agenda rutin untuk tanggal ini.</div>
+  <h3 style="margin:22px 0 10px">Kegiatan tanggal ini</h3>
+  <div id="dailyList"></div>
+  <div class="empty" id="dailyEmpty">Belum ada kegiatan khusus di tanggal ini.</div>
+  <button class="btn" id="addDailyBtn" style="margin-top:8px">+ Tambah kegiatan tanggal ini</button>
+  <h3 style="margin:26px 0 10px">Riwayat per hari</h3>
+  <div id="history"></div>
+  <div class="empty" id="historyEmpty">Belum ada riwayat. Centang kegiatan yang selesai atau tambah kegiatan tanggal tertentu, nanti muncul di sini.</div>
 </main>
 <footer>Agenda Fariz &middot; Perubahan tersimpan otomatis di browser ini</footer>
 <button id="addBtn">+ Tambah Agenda</button>
@@ -83,6 +97,30 @@
   </form>
 </dialog>
 
+<dialog id="dlgDaily">
+  <form method="dialog" id="formDaily">
+    <h3 id="dlgDailyTitle" style="margin:0">Tambah Kegiatan</h3>
+    <label>Nama kegiatan</label>
+    <input id="dTitle" required placeholder="cth. Antar paket ke ekspedisi">
+    <div class="row">
+      <div><label>Jam mulai</label><input id="dStart" type="time"></div>
+      <div><label>Jam selesai</label><input id="dEnd" type="time"></div>
+    </div>
+    <label>Kategori</label>
+    <select id="dCat">
+      <option>Ibadah</option><option>Kerja</option><option>Kesehatan</option>
+      <option>Keluarga</option><option>Istirahat</option><option>Pribadi</option><option>Lainnya</option>
+    </select>
+    <label>Catatan (opsional)</label>
+    <textarea id="dNote" rows="2"></textarea>
+    <label style="font-weight:500"><input type="checkbox" id="dDone" style="width:auto"> Sudah dilakukan</label>
+    <div class="dlg-btns">
+      <button type="button" class="btn" id="cancelDailyBtn">Batal</button>
+      <button type="submit" class="btn primary">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 const DAY_NAMES=["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
 const DAY_FULL=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
@@ -105,10 +143,17 @@ function save(k,v){localStorage.setItem(k,JSON.stringify(v))}
 let items=load(LS_ITEMS,null);
 if(!items){items=SEED.map((x,i)=>({id:Date.now()+i,...x}));save(LS_ITEMS,items);}
 let done=load(LS_DONE,{});
-const todayKey=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const LS_DAILY="agendaFarizDaily";
+let daily=load(LS_DAILY,{});
+const fmtKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const todayKey=()=>fmtKey(new Date());
+let selKey=todayKey();
+const selDate=()=>{const[a,b,c]=selKey.split("-");return new Date(+a,+b-1,+c)};
 function render(){
-  const now=new Date(), dow=now.getDay(), key=todayKey();
-  document.getElementById("todayLabel").textContent=DAY_FULL[dow]+", "+now.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
+  const sel=selDate(), dow=sel.getDay(), key=selKey;
+  const isToday = key===todayKey();
+  document.getElementById("datePick").value=key;
+  document.getElementById("todayLabel").textContent=DAY_FULL[dow]+", "+sel.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})+(isToday?" (hari ini)":"");
   const todays=items.filter(x=>x.days.includes(dow)).sort((a,b)=>a.startTime.localeCompare(b.startTime));
   const doneSet=new Set(done[key]||[]);
   const list=document.getElementById("list"); list.innerHTML="";
@@ -116,30 +161,102 @@ function render(){
   todays.forEach(x=>{
     const el=document.createElement("div"); el.className="item"+(doneSet.has(x.id)?" done":"");
     el.innerHTML=`<input type="checkbox" class="check" ${doneSet.has(x.id)?"checked":""} aria-label="selesai">
-      <div class="time">${x.startTime}${x.endTime?" – "+x.endTime:""}</div>
+      <div class="time">${x.startTime}${x.endTime?" \u2013 "+x.endTime:""}</div>
       <div class="body"><div class="title"></div><div class="meta">${x.category} &middot; ${x.days.length===7?"Setiap hari":x.days.map(d=>DAY_NAMES[d]).join(", ")}</div>${x.note?'<div class="note"></div>':""}</div>
       <div class="actions"><button class="icon-btn" data-act="edit">Edit</button><button class="icon-btn" data-act="del">Hapus</button></div>`;
     el.querySelector(".title").textContent=x.title;
     if(x.note) el.querySelector(".note").textContent=x.note;
     el.querySelector(".check").addEventListener("change",ev=>{
-      const s=new Set(done[key]||[]); ev.target.checked?s.add(x.id):s.delete(x.id);
-      done[key]=[...s]; save(LS_DONE,done); render();
+      const s2=new Set(done[key]||[]); ev.target.checked?s2.add(x.id):s2.delete(x.id);
+      done[key]=[...s2]; save(LS_DONE,done); render();
     });
     el.querySelector('[data-act="edit"]').addEventListener("click",()=>openDlg(x));
     el.querySelector('[data-act="del"]').addEventListener("click",()=>{
-      if(confirm("Hapus agenda \""+x.title+"\"?")){items=items.filter(i=>i.id!==x.id);save(LS_ITEMS,items);render();}
+      if(confirm("Hapus agenda rutin \""+x.title+"\" dari semua hari?")){items=items.filter(i=>i.id!==x.id);save(LS_ITEMS,items);render();}
     });
     list.appendChild(el);
   });
-  const pct=todays.length?Math.round(doneSet.size/todays.length*100):0;
+  const dayEntries=(daily[key]||[]);
+  const doneCount=doneSet.size + dayEntries.filter(e=>e.done).length;
+  const totalCount=todays.length + dayEntries.length;
+  const pct=totalCount?Math.round(doneCount/totalCount*100):0;
   document.getElementById("progBar").style.width=pct+"%";
-  document.getElementById("progText").textContent=todays.length?`Selesai ${doneSet.size} dari ${todays.length} kegiatan hari ini (${pct}%)`:"Tidak ada kegiatan hari ini";
-  const mins=now.getHours()*60+now.getMinutes();
-  const toMin=t=>{const[a,b]=t.split(":");return +a*60+ +b};
-  const cur=todays.find(x=>mins>=toMin(x.startTime)&&(x.endTime?mins<toMin(x.endTime):mins<toMin(x.startTime)+60));
-  const nxt=todays.find(x=>toMin(x.startTime)>mins);
-  document.getElementById("nowCard").innerHTML=(cur?`Sekarang: <b>${cur.title}</b> (${cur.startTime})<br>`:"")+(nxt?`Berikutnya: <b>${nxt.title}</b> pukul ${nxt.startTime}`:cur?"Tidak ada kegiatan berikutnya hari ini.":"Hari ini sudah selesai, sampai jumpa besok.");
+  document.getElementById("progText").textContent=totalCount?`Selesai ${doneCount} dari ${totalCount} kegiatan (${pct}%)`:"Tidak ada kegiatan di tanggal ini";
+  if(isToday){
+    const now=new Date(); const mins=now.getHours()*60+now.getMinutes();
+    const toMin=t=>{const[a,b]=t.split(":");return +a*60+ +b};
+    const cur=todays.find(x=>mins>=toMin(x.startTime)&&(x.endTime?mins<toMin(x.endTime):mins<toMin(x.startTime)+60));
+    const nxt=todays.find(x=>toMin(x.startTime)>mins);
+    document.getElementById("nowCard").innerHTML=(cur?`Sekarang: <b>${cur.title}</b> (${cur.startTime})<br>`:"")+(nxt?`Berikutnya: <b>${nxt.title}</b> pukul ${nxt.startTime}`:cur?"Tidak ada kegiatan berikutnya hari ini.":"Hari ini sudah selesai, sampai jumpa besok.");
+  } else {
+    document.getElementById("nowCard").innerHTML=`Menampilkan tanggal <b>${sel.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</b>. Kamu bisa centang, tambah, edit, atau hapus kegiatan di tanggal ini.`;
+  }
+  renderDaily(); renderHistory();
 }
+function renderDaily(){
+  const key=selKey, entries=[...(daily[key]||[])].sort((a,b)=>(a.startTime||"99").localeCompare(b.startTime||"99"));
+  const box=document.getElementById("dailyList"); box.innerHTML="";
+  document.getElementById("dailyEmpty").hidden=entries.length>0;
+  entries.forEach(e=>{
+    const el=document.createElement("div"); el.className="item"+(e.done?" done":"");
+    el.innerHTML=`<input type="checkbox" class="check" ${e.done?"checked":""} aria-label="selesai">
+      <div class="time">${e.startTime||"--:--"}${e.endTime?" \u2013 "+e.endTime:""}</div>
+      <div class="body"><div class="title"></div><div class="meta">${e.category||"Lainnya"}</div>${e.note?'<div class="note"></div>':""}</div>
+      <div class="actions"><button class="icon-btn" data-act="edit">Edit</button><button class="icon-btn" data-act="del">Hapus</button></div>`;
+    el.querySelector(".title").textContent=e.title;
+    if(e.note) el.querySelector(".note").textContent=e.note;
+    el.querySelector(".check").addEventListener("change",ev=>{e.done=ev.target.checked; save(LS_DAILY,daily); render();});
+    el.querySelector('[data-act="edit"]').addEventListener("click",()=>openDaily(e));
+    el.querySelector('[data-act="del"]').addEventListener("click",()=>{
+      if(confirm("Hapus kegiatan \""+e.title+"\" di tanggal ini?")){daily[key]=daily[key].filter(x=>x.id!==e.id); save(LS_DAILY,daily); render();}
+    });
+    box.appendChild(el);
+  });
+}
+function renderHistory(){
+  const keys=new Set([...Object.keys(done).filter(k=>(done[k]||[]).length), ...Object.keys(daily).filter(k=>(daily[k]||[]).length)]);
+  const sorted=[...keys].sort().reverse();
+  const box=document.getElementById("history"); box.innerHTML="";
+  document.getElementById("historyEmpty").hidden=sorted.length>0;
+  sorted.slice(0,30).forEach(k=>{
+    const[a,b,c]=k.split("-"); const d=new Date(+a,+b-1,+c);
+    const doneTitles=(done[k]||[]).map(id=>{const it=items.find(i=>i.id===id);return it?it.title:null}).filter(Boolean);
+    const dayDone=(daily[k]||[]).filter(e=>e.done).map(e=>e.title);
+    const all=[...doneTitles,...dayDone];
+    const el=document.createElement("div"); el.className="item"; el.style.cursor="pointer";
+    el.innerHTML=`<div class="body"><div class="title">${DAY_FULL[d.getDay()]}, ${d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})}</div><div class="meta">${all.length} kegiatan selesai</div><div class="note">${all.join(", ")||"\u2014"}</div></div>`;
+    el.addEventListener("click",()=>{selKey=k; render(); window.scrollTo({top:0,behavior:"smooth"});});
+    box.appendChild(el);
+  });
+}
+let editingDailyId=null;
+const dlgDaily=document.getElementById("dlgDaily");
+function openDaily(e){
+  editingDailyId=e?e.id:null;
+  document.getElementById("dlgDailyTitle").textContent=e?"Edit Kegiatan":"Tambah Kegiatan";
+  document.getElementById("dTitle").value=e?e.title:"";
+  document.getElementById("dStart").value=e?(e.startTime||""):"";
+  document.getElementById("dEnd").value=e?(e.endTime||""):"";
+  document.getElementById("dCat").value=e?(e.category||"Lainnya"):"Pribadi";
+  document.getElementById("dNote").value=e?(e.note||""):"";
+  document.getElementById("dDone").checked=e?!!e.done:false;
+  dlgDaily.showModal();
+}
+document.getElementById("addDailyBtn").addEventListener("click",()=>openDaily(null));
+document.getElementById("cancelDailyBtn").addEventListener("click",()=>dlgDaily.close());
+document.getElementById("formDaily").addEventListener("submit",ev=>{
+  ev.preventDefault();
+  const data={title:document.getElementById("dTitle").value.trim(),startTime:document.getElementById("dStart").value,endTime:document.getElementById("dEnd").value,category:document.getElementById("dCat").value,note:document.getElementById("dNote").value.trim(),done:document.getElementById("dDone").checked};
+  if(!data.title){alert("Nama kegiatan wajib diisi.");return;}
+  if(!daily[selKey]) daily[selKey]=[];
+  if(editingDailyId){daily[selKey]=daily[selKey].map(x=>x.id===editingDailyId?{...x,...data}:x);}
+  else{daily[selKey].push({id:Date.now(),...data});}
+  save(LS_DAILY,daily); dlgDaily.close(); render();
+});
+document.getElementById("prevDay").addEventListener("click",()=>{const d=selDate(); d.setDate(d.getDate()-1); selKey=fmtKey(d); render();});
+document.getElementById("nextDay").addEventListener("click",()=>{const d=selDate(); d.setDate(d.getDate()+1); selKey=fmtKey(d); render();});
+document.getElementById("todayBtn").addEventListener("click",()=>{selKey=todayKey(); render();});
+document.getElementById("datePick").addEventListener("change",ev=>{if(ev.target.value){selKey=ev.target.value; render();}});
 let editingId=null;
 const dlg=document.getElementById("dlg");
 const daysBox=document.getElementById("fDays");
