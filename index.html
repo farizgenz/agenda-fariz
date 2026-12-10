@@ -12,6 +12,11 @@
   .wrap{max-width:760px;margin:0 auto;padding:0 16px}
   h1{margin:0 0 4px;font-size:26px} .sub{opacity:.92;font-size:14px}
   .progress{background:rgba(255,255,255,.22);border-radius:999px;height:10px;margin-top:14px;overflow:hidden}
+  .progress-block{text-align:center;margin:4px 0 18px}
+  .progress-block .sub{color:var(--text);font-size:14px;opacity:.92}
+  .progress-block .progress{background:rgba(120,160,120,.35);margin-top:10px}
+  .progress-block .progress>i{background:linear-gradient(90deg,#0a7a2e,#17b845,#a3e635)}
+  .progress-block .progress-text{color:var(--text)}
   .progress>i{display:block;height:100%;background:#fff;border-radius:999px;transition:width .3s}
   .progress-text{font-size:13px;margin-top:6px;opacity:.95}
   main{padding:5px 0 90px}
@@ -175,9 +180,6 @@ html[data-theme="light"] dialog{background:#f7fee7!important}
 <header><div class="wrap">
   <img id="siteLogo" alt="Logo farizgenz" style="display:none;width:64px;height:64px;border-radius:50%;object-fit:cover;margin:0 auto 8px;box-shadow:0 8px 22px rgba(0,20,80,.45)">
   <h1>Agenda Fariz</h1>
-  <div class="sub gated">Jadwal kegiatan harian rutin &middot; <span id="todayLabel"></span></div>
-  <div class="progress gated"><i id="progBar" style="width:0%"></i></div>
-  <div class="progress-text gated" id="progText"></div>
 </div></header>
 <main class="wrap">
   <div id="authBox" style="background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px 18px;margin:0 auto 16px;max-width:430px;text-align:center;backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);box-shadow:0 8px 32px rgba(31,38,135,.12)">
@@ -215,6 +217,11 @@ html[data-theme="light"] dialog{background:#f7fee7!important}
     <div class="spot-body" id="spotBody"><div class="spot-title">Memuat agenda…</div></div>
     <div class="spot-bar"><div class="spot-bar-fill" id="spotBarFill"></div></div>
     <div class="spot-hint">Klik kartu ini untuk langsung membuka agenda hari tersebut &rarr;</div>
+  </div>
+  <div class="progress-block">
+    <div class="sub">Jadwal kegiatan harian rutin &middot; <span id="todayLabel"></span></div>
+    <div class="progress"><i id="progBar" style="width:0%"></i></div>
+    <div class="progress-text" id="progText"></div>
   </div>
   <label style="display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px">Riwayat per hari</label>
   <select id="historySelect" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:9px;font:inherit;margin-bottom:14px;background:var(--card)">
