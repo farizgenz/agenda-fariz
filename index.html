@@ -543,6 +543,7 @@ if(!cloudDb){
 </dialog>
 <script>
 let svcEditId=null;
+function escSvc(t){return String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function setTab(t){
   const harian=t==="harian";
   document.getElementById("harianView").hidden=!harian;
@@ -560,10 +561,10 @@ function renderServices(){
   const arr=[...(services||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   document.getElementById("serviceEmpty").style.display=arr.length?"none":"";
   list.innerHTML=arr.map(r=>`<div class="item"><div class="body">
-    <div class="title">${r.vtype==="Mobil"?"&#128663;":"&#127949;"} ${esc(r.vname||r.vtype)} <span class="meta">(${esc(r.vtype)})</span></div>
-    <div class="meta">&#128197; ${r.date?new Date(r.date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}):"-"} &middot; &#128739; ${fmtKm(r.km)} km &middot; &#128205; ${esc(r.place||"-")}</div>
-    <div class="note"><b>Yang diservis:</b> ${esc(r.details||"-")}</div>
-    ${r.note?`<div class="note">${esc(r.note)}</div>`:""}
+    <div class="title">${r.vtype==="Mobil"?"&#128663;":"&#127949;"} ${escSvc(r.vname||r.vtype)} <span class="meta">(${escSvc(r.vtype)})</span></div>
+    <div class="meta">&#128197; ${r.date?new Date(r.date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}):"-"} &middot; &#128739; ${fmtKm(r.km)} km &middot; &#128205; ${escSvc(r.place||"-")}</div>
+    <div class="note"><b>Yang diservis:</b> ${escSvc(r.details||"-")}</div>
+    ${r.note?`<div class="note">${escSvc(r.note)}</div>`:""}
   </div><div class="actions">
     <button class="icon-btn" data-svc-edit="${r.id}">&#9998;</button>
     <button class="icon-btn" data-svc-del="${r.id}">&#128465;</button>
