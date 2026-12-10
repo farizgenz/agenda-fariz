@@ -79,6 +79,8 @@
   .btn{background:rgba(255,255,255,.10);color:var(--text);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--border)}
 
   .veh-strip{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 12px}
+  .veh-group{margin-bottom:4px}
+  .veh-group h4{margin:8px 0 2px;font-size:.98rem}
   .veh-card{flex:0 0 auto;min-width:148px;max-width:180px;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px 12px;text-align:center;cursor:pointer;color:var(--text);backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);box-shadow:0 8px 32px rgba(0,10,60,.35);font:inherit}
   .veh-card.active{outline:3px solid #ff2e88;outline-offset:1px}
   .veh-logo{width:66px;height:66px;border-radius:50%;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:34px;background:linear-gradient(135deg,#0057ff,#8a00ff 55%,#ff2e88);box-shadow:0 8px 22px rgba(0,60,200,.45)}
@@ -175,7 +177,7 @@
       <div class="spot-bar"><div class="spot-bar-fill" id="svcSpotBarFill"></div></div>
       <div class="spot-hint">Klik kartu ini untuk langsung membuka catatan servis kendaraan tersebut &rarr;</div>
     </div>
-    <div id="vehicleStrip" class="veh-strip"></div>
+    <div id="vehicleStrip"></div>
     <h3 style="margin:4px 0 10px">Catatan Servis Kendaraan</h3>
     <div id="svcFilterNote" style="display:none;margin:-4px 0 10px;font-size:.9rem;color:var(--muted)"></div>
     <div id="serviceList"></div>
@@ -582,7 +584,7 @@ function renderVehicles(){
   (services||[]).forEach(r=>{ const k=vehKey(r); (groups[k]=groups[k]||[]).push(r); });
   const keys=Object.keys(groups);
   if(!keys.length){ strip.innerHTML=""; return; }
-  strip.innerHTML=keys.map(k=>{
+  function cardHTML(k){
     const recs=groups[k].slice().sort((a,b)=>(b.date||"").localeCompare(a.date||""));
     const head=recs[0];
     return `<button class="veh-card${svcFilter===k?" active":""}" data-veh="${escSvc(k)}">
@@ -591,6 +593,11 @@ function renderVehicles(){
       <div class="veh-name">${escSvc(head.vname||head.vtype)}</div>
       <div class="veh-meta">${escSvc(head.vtype)} &middot; ${recs.length}x servis<br>Terakhir: ${head.date?new Date(head.date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"}):"-"}${head.km!==""&&head.km!==undefined?`<br>${fmtKm(head.km)} km`:""}</div>
     </button>`;
+  }
+  strip.innerHTML=["Motor","Mobil"].map(t=>{
+    const ks=keys.filter(k=>groups[k][0].vtype===t);
+    if(!ks.length) return "";
+    return `<div class="veh-group"><h4>${t==="Mobil"?"&#128663;":"&#127949;"} Kategori ${t}</h4><div class="veh-strip">${ks.map(cardHTML).join("")}</div></div>`;
   }).join("");
   strip.querySelectorAll("[data-veh]").forEach(b=>b.addEventListener("click",()=>{
     svcFilter = svcFilter===b.dataset.veh ? "" : b.dataset.veh;
