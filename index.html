@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda Fariz — Jadwal Kegiatan Harian Rutin</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--text:#1c2333;--muted:#667085;--accent:#2563eb;--accent2:#0ea5e9;--border:#e4e7ec;--done:#16a34a}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;padding:28px 18px 22px}
+  .wrap{max-width:760px;margin:0 auto;padding:0 16px}
+  h1{margin:0 0 4px;font-size:26px} .sub{opacity:.92;font-size:14px}
+  .progress{background:rgba(255,255,255,.22);border-radius:999px;height:10px;margin-top:14px;overflow:hidden}
+  .progress>i{display:block;height:100%;background:#fff;border-radius:999px;transition:width .3s}
+  .progress-text{font-size:13px;margin-top:6px;opacity:.95}
+  main{padding:18px 0 90px}
+  .now-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:16px;font-size:14px}
+  .now-card b{color:var(--accent)}
+  .item{display:flex;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:10px;align-items:flex-start}
+  .time{min-width:104px;font-weight:700;font-size:13px;color:var(--accent);padding-top:2px}
+  .body{flex:1;min-width:0}
+  .title{font-weight:600}
+  .item.done .title{text-decoration:line-through;color:var(--muted)}
+  .meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .note{font-size:13px;color:var(--muted);margin-top:4px}
+  .actions{display:flex;gap:6px}
+  .icon-btn{border:1px solid var(--border);background:#fff;border-radius:8px;padding:5px 9px;cursor:pointer;font-size:13px}
+  .check{width:22px;height:22px;margin-top:2px;accent-color:var(--done);cursor:pointer;flex:none}
+  #addBtn{position:fixed;right:18px;bottom:18px;background:var(--accent);color:#fff;border:none;border-radius:999px;padding:13px 20px;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 8px 20px rgba(37,99,235,.35)}
+  dialog{border:none;border-radius:16px;padding:20px;width:min(480px,92vw)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:9px;font:inherit;font-size:14px}
+  .row{display:flex;gap:10px}.row>div{flex:1}
+  .days{display:flex;gap:6px;flex-wrap:wrap}
+  .days label{font-weight:500;border:1px solid var(--border);border-radius:999px;padding:5px 10px;cursor:pointer;margin:0}
+  .days input{display:none}
+  .days label:has(input:checked){background:var(--accent);color:#fff;border-color:var(--accent)}
+  .dlg-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  .btn{border:1px solid var(--border);background:#fff;border-radius:9px;padding:9px 16px;cursor:pointer;font-weight:600}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .empty{text-align:center;color:var(--muted);padding:32px 0}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:0 0 26px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Agenda Fariz</h1>
+  <div class="sub">Jadwal kegiatan harian rutin &middot; <span id="todayLabel"></span></div>
+  <div class="progress"><i id="progBar" style="width:0%"></i></div>
+  <div class="progress-text" id="progText"></div>
+</div></header>
+<main class="wrap">
+  <div class="now-card" id="nowCard"></div>
+  <div id="list"></div>
+  <div class="empty" id="empty" hidden>Belum ada agenda untuk hari ini. Tambahkan lewat tombol + Tambah Agenda.</div>
+</main>
+<footer>Agenda Fariz &middot; Perubahan tersimpan otomatis di browser ini</footer>
+<button id="addBtn">+ Tambah Agenda</button>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h3 id="dlgTitle" style="margin:0">Tambah Agenda</h3>
+    <label>Nama kegiatan</label>
+    <input id="fTitle" required placeholder="cth. Olahraga pagi">
+    <div class="row">
+      <div><label>Jam mulai</label><input id="fStart" type="time" required></div>
+      <div><label>Jam selesai</label><input id="fEnd" type="time"></div>
+    </div>
+    <label>Hari</label>
+    <div class="days" id="fDays"></div>
+    <label>Kategori</label>
+    <select id="fCat">
+      <option>Ibadah</option><option>Kerja</option><option>Kesehatan</option>
+      <option>Keluarga</option><option>Istirahat</option><option>Pribadi</option><option>Lainnya</option>
+    </select>
+    <label>Catatan (opsional)</label>
+    <textarea id="fNote" rows="2"></textarea>
+    <div class="dlg-btns">
+      <button type="button" class="btn" id="cancelBtn">Batal</button>
+      <button type="submit" class="btn primary">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const DAY_NAMES=["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
+const DAY_FULL=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+const SEED=[
+ {title:"Bangun & sholat Subuh",startTime:"04:30",endTime:"05:00",days:[0,1,2,3,4,5,6],category:"Ibadah",note:""},
+ {title:"Olahraga ringan",startTime:"05:30",endTime:"06:15",days:[0,1,2,3,4,5,6],category:"Kesehatan",note:"Jalan pagi atau peregangan"},
+ {title:"Sarapan & bersiap",startTime:"06:30",endTime:"07:15",days:[0,1,2,3,4,5,6],category:"Pribadi",note:""},
+ {title:"Mulai kegiatan / kerja",startTime:"07:30",endTime:"12:00",days:[1,2,3,4,5],category:"Kerja",note:""},
+ {title:"Istirahat & sholat Dzuhur",startTime:"12:00",endTime:"13:00",days:[0,1,2,3,4,5,6],category:"Istirahat",note:""},
+ {title:"Lanjut kegiatan",startTime:"13:00",endTime:"15:30",days:[1,2,3,4,5],category:"Kerja",note:""},
+ {title:"Sholat Ashar & santai sore",startTime:"15:45",endTime:"17:00",days:[0,1,2,3,4,5,6],category:"Ibadah",note:""},
+ {title:"Waktu keluarga",startTime:"17:30",endTime:"19:00",days:[0,1,2,3,4,5,6],category:"Keluarga",note:""},
+ {title:"Makan malam & sholat Isya",startTime:"19:15",endTime:"20:00",days:[0,1,2,3,4,5,6],category:"Ibadah",note:""},
+ {title:"Waktu santai / membaca",startTime:"20:00",endTime:"21:30",days:[0,1,2,3,4,5,6],category:"Pribadi",note:""},
+ {title:"Tidur",startTime:"22:00",endTime:"",days:[0,1,2,3,4,5,6],category:"Istirahat",note:""}
+];
+const LS_ITEMS="agendaFarizItems", LS_DONE="agendaFarizDone";
+function load(k,fb){try{const v=JSON.parse(localStorage.getItem(k));return v??fb}catch(e){return fb}}
+function save(k,v){localStorage.setItem(k,JSON.stringify(v))}
+let items=load(LS_ITEMS,null);
+if(!items){items=SEED.map((x,i)=>({id:Date.now()+i,...x}));save(LS_ITEMS,items);}
+let done=load(LS_DONE,{});
+const todayKey=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+function render(){
+  const now=new Date(), dow=now.getDay(), key=todayKey();
+  document.getElementById("todayLabel").textContent=DAY_FULL[dow]+", "+now.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
+  const todays=items.filter(x=>x.days.includes(dow)).sort((a,b)=>a.startTime.localeCompare(b.startTime));
+  const doneSet=new Set(done[key]||[]);
+  const list=document.getElementById("list"); list.innerHTML="";
+  document.getElementById("empty").hidden=todays.length>0;
+  todays.forEach(x=>{
+    const el=document.createElement("div"); el.className="item"+(doneSet.has(x.id)?" done":"");
+    el.innerHTML=`<input type="checkbox" class="check" ${doneSet.has(x.id)?"checked":""} aria-label="selesai">
+      <div class="time">${x.startTime}${x.endTime?" – "+x.endTime:""}</div>
+      <div class="body"><div class="title"></div><div class="meta">${x.category} &middot; ${x.days.length===7?"Setiap hari":x.days.map(d=>DAY_NAMES[d]).join(", ")}</div>${x.note?'<div class="note"></div>':""}</div>
+      <div class="actions"><button class="icon-btn" data-act="edit">Edit</button><button class="icon-btn" data-act="del">Hapus</button></div>`;
+    el.querySelector(".title").textContent=x.title;
+    if(x.note) el.querySelector(".note").textContent=x.note;
+    el.querySelector(".check").addEventListener("change",ev=>{
+      const s=new Set(done[key]||[]); ev.target.checked?s.add(x.id):s.delete(x.id);
+      done[key]=[...s]; save(LS_DONE,done); render();
+    });
+    el.querySelector('[data-act="edit"]').addEventListener("click",()=>openDlg(x));
+    el.querySelector('[data-act="del"]').addEventListener("click",()=>{
+      if(confirm("Hapus agenda \""+x.title+"\"?")){items=items.filter(i=>i.id!==x.id);save(LS_ITEMS,items);render();}
+    });
+    list.appendChild(el);
+  });
+  const pct=todays.length?Math.round(doneSet.size/todays.length*100):0;
+  document.getElementById("progBar").style.width=pct+"%";
+  document.getElementById("progText").textContent=todays.length?`Selesai ${doneSet.size} dari ${todays.length} kegiatan hari ini (${pct}%)`:"Tidak ada kegiatan hari ini";
+  const mins=now.getHours()*60+now.getMinutes();
+  const toMin=t=>{const[a,b]=t.split(":");return +a*60+ +b};
+  const cur=todays.find(x=>mins>=toMin(x.startTime)&&(x.endTime?mins<toMin(x.endTime):mins<toMin(x.startTime)+60));
+  const nxt=todays.find(x=>toMin(x.startTime)>mins);
+  document.getElementById("nowCard").innerHTML=(cur?`Sekarang: <b>${cur.title}</b> (${cur.startTime})<br>`:"")+(nxt?`Berikutnya: <b>${nxt.title}</b> pukul ${nxt.startTime}`:cur?"Tidak ada kegiatan berikutnya hari ini.":"Hari ini sudah selesai, sampai jumpa besok.");
+}
+let editingId=null;
+const dlg=document.getElementById("dlg");
+const daysBox=document.getElementById("fDays");
+DAY_NAMES.forEach((n,i)=>{const l=document.createElement("label");l.innerHTML=`<input type="checkbox" value="${i}"> ${n}`;daysBox.appendChild(l);});
+function openDlg(x){
+  editingId=x?x.id:null;
+  document.getElementById("dlgTitle").textContent=x?"Edit Agenda":"Tambah Agenda";
+  document.getElementById("fTitle").value=x?x.title:"";
+  document.getElementById("fStart").value=x?x.startTime:"";
+  document.getElementById("fEnd").value=x?(x.endTime||""):"";
+  document.getElementById("fCat").value=x?x.category:"Pribadi";
+  document.getElementById("fNote").value=x?(x.note||""):"";
+  daysBox.querySelectorAll("input").forEach(cb=>cb.checked=x?x.days.includes(+cb.value):true);
+  dlg.showModal();
+}
+document.getElementById("addBtn").addEventListener("click",()=>openDlg(null));
+document.getElementById("cancelBtn").addEventListener("click",()=>dlg.close());
+document.getElementById("form").addEventListener("submit",ev=>{
+  ev.preventDefault();
+  const days=[...daysBox.querySelectorAll("input:checked")].map(cb=>+cb.value);
+  if(!days.length){alert("Pilih minimal satu hari.");return;}
+  const data={title:document.getElementById("fTitle").value.trim(),startTime:document.getElementById("fStart").value,endTime:document.getElementById("fEnd").value,days,category:document.getElementById("fCat").value,note:document.getElementById("fNote").value.trim()};
+  if(!data.title||!data.startTime){alert("Nama kegiatan dan jam mulai wajib diisi.");return;}
+  if(editingId){items=items.map(i=>i.id===editingId?{...i,...data}:i);}
+  else{items.push({id:Date.now(),...data});}
+  save(LS_ITEMS,items); dlg.close(); render();
+});
+render();
+</script>
+</body>
+</html>
