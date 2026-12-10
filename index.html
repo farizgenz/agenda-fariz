@@ -24,6 +24,8 @@
   .spot-card .spot-body{position:relative;z-index:1;transition:opacity .45s ease,transform .45s ease;min-height:58px;padding:2px 2px 0}
   .spot-card .spot-title{font-weight:800;font-size:1.3rem;line-height:1.35;text-shadow:0 1px 3px rgba(0,0,0,.18);margin-bottom:10px}
   .spot-card .spot-meta{color:rgba(255,255,255,.9);font-size:.95rem;margin-top:6px;line-height:1.75}
+  .spot-card{cursor:pointer}
+  .spot-hint{position:relative;z-index:1;margin-top:12px;font-size:.82rem;color:rgba(255,255,255,.85)}
   .spot-bar{position:relative;z-index:1;height:5px;background:rgba(255,255,255,.25);border-radius:99px;margin-top:18px;overflow:hidden}
   .spot-bar-fill{height:100%;width:0;background:#fff;border-radius:99px}
   .spot-bar-fill.run{animation:spotfill 5s linear forwards}
@@ -88,6 +90,7 @@
     <div class="spot-label">&#10024; Kilas Balik Harian &middot; berganti acak tiap 5 detik</div>
     <div class="spot-body" id="spotBody"><div class="spot-title">Memuat agenda…</div></div>
     <div class="spot-bar"><div class="spot-bar-fill" id="spotBarFill"></div></div>
+    <div class="spot-hint">Klik kartu ini untuk langsung membuka agenda hari tersebut &rarr;</div>
   </div>
   <label style="display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px">Riwayat per hari</label>
   <select id="historySelect" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:9px;font:inherit;margin-bottom:14px;background:var(--card)">
@@ -336,20 +339,26 @@ function spotPool(){
     const all=[...doneTitles,...dayDone];
     if(!all.length) return;
     const[a,b,c]=k.split("-"); const d=new Date(+a,+b-1,+c);
-    pool.push({title:`${DAY_FULL[d.getDay()]}, ${d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})}`, lines:all.map(t=>"\u2713 "+t), count:all.length});
+    pool.push({key:k, title:`${DAY_FULL[d.getDay()]}, ${d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})}`, lines:all.map(t=>"\u2713 "+t), count:all.length});
   });
   return pool;
 }
 let spotLast=-1;
+let spotKey=null;
 function showSpot(){
   const pool=spotPool(); const body=document.getElementById("spotBody");
   if(!pool.length){body.innerHTML='<div class="spot-title">Belum ada kegiatan yang selesai</div><div class="spot-meta">Centang agenda yang sudah dilakukan, nanti riwayat per harinya tampil bergantian di sini.</div>'; const f=document.getElementById("spotBarFill"); if(f){f.classList.remove("run"); void f.offsetWidth; f.classList.add("run");} return;}
   let idx=Math.floor(Math.random()*pool.length);
   if(pool.length>1){while(idx===spotLast){idx=Math.floor(Math.random()*pool.length);}}
-  spotLast=idx;
+  spotLast=idx; spotKey=pool[idx].key;
   body.style.opacity=0; body.style.transform="translateY(8px)";
   setTimeout(()=>{body.innerHTML=""; const t=document.createElement("div"); t.className="spot-title"; t.textContent=pool[idx].title; const m=document.createElement("div"); m.className="spot-meta"; m.style.whiteSpace="pre-line"; m.textContent=pool[idx].lines.join("\n"); const cnt=document.createElement("div"); cnt.className="spot-meta"; cnt.textContent=pool[idx].count+" kegiatan sudah dilakukan hari itu"; body.appendChild(t); body.appendChild(m); body.appendChild(cnt); body.style.opacity=1; body.style.transform="translateY(0)"; const f=document.getElementById("spotBarFill"); if(f){f.classList.remove("run"); void f.offsetWidth; f.classList.add("run");}},450);
 }
+document.getElementById("spotCard").addEventListener("click",()=>{
+  if(!spotKey) return;
+  selKey=spotKey; render();
+  document.getElementById("list").scrollIntoView({behavior:"smooth",block:"start"});
+});
 showSpot();
 setInterval(showSpot,5000);
 </script>
