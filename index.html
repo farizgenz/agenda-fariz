@@ -95,9 +95,13 @@
 
   body{background-size:170% 170%;animation:bodyShift 26s ease-in-out infinite alternate}
   @keyframes bodyShift{from{background-position:0% 0%,100% 0%,50% 100%,100% 100%,0% 0%}to{background-position:45% 35%,55% 45%,55% 55%,35% 65%,0% 0%}}
+
+  .bg-anim{position:fixed;inset:0;z-index:-2;background:linear-gradient(120deg,#02063a,#0057ff,#8a00ff,#ff2e88,#00c8ff,#02063a);background-size:300% 300%;animation:bgPan 24s ease infinite;opacity:.55;pointer-events:none}
+  @keyframes bgPan{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
 </style>
 </head>
 <body class="locked">
+<div class="bg-anim"></div>
 <header><div class="wrap">
   <h1>Agenda Fariz</h1>
   <div class="sub gated">Jadwal kegiatan harian rutin &middot; <span id="todayLabel"></span></div>
