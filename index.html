@@ -524,15 +524,18 @@ if(!cloudDb){
     <label>Jenis kendaraan</label>
     <select id="svcType"><option value="Motor">&#127949; Motor</option><option value="Mobil">&#128663; Mobil</option></select>
     <label>Nama kendaraan (merk / plat nomor)</label>
-    <input id="svcName" placeholder="cth: Vario 160 / B 1234 ABC">
+    <select id="svcNameSel"></select>
+    <input id="svcName" placeholder="cth: Vario 160 / B 1234 ABC" style="margin-top:6px">
     <div class="row">
       <div><label>Tanggal servis</label><input id="svcDate" type="date"></div>
       <div><label>KM saat servis</label><input id="svcKm" type="number" min="0" placeholder="cth: 12500"></div>
     </div>
     <label>Diservis di mana (nama bengkel / tempat)</label>
-    <input id="svcPlace" placeholder="cth: AHASS Mawar / Bengkel Pak Budi">
+    <select id="svcPlaceSel"></select>
+    <input id="svcPlace" placeholder="cth: AHASS Mawar / Bengkel Pak Budi" style="margin-top:6px">
     <label>Apa saja yang diservis</label>
-    <textarea id="svcDetails" rows="3" placeholder="cth: Ganti oli mesin, ganti filter udara, servis CVT"></textarea>
+    <select id="svcDetailsSel"></select>
+    <textarea id="svcDetails" rows="3" placeholder="cth: Ganti oli mesin, ganti filter udara, servis CVT" style="margin-top:6px"></textarea>
     <label>Catatan (opsional)</label>
     <input id="svcNote" placeholder="cth: Servis berikutnya di 16.000 km">
     <div class="dlg-btns">
@@ -574,15 +577,50 @@ function renderServices(){
     if(confirm("Hapus catatan servis ini?")){ services=services.filter(x=>String(x.id)!==String(b.dataset.svcDel)); save(LS_SERVICES,services); renderServices(); }
   }));
 }
+function uniqSvc(field, type){
+  const seen=[]; (services||[]).forEach(r=>{ const v=(r[field]||"").trim(); if(v && !seen.includes(v) && (!type || r.vtype===type)) seen.push(v); });
+  return seen;
+}
+function setupPicker(selId, inputId, values, current){
+  const sel=document.getElementById(selId), inp=document.getElementById(inputId);
+  if(!values.length){ sel.hidden=true; inp.hidden=false; inp.value=current||""; return; }
+  sel.hidden=false;
+  sel.innerHTML=values.map(v=>`<option value="${escSvc(v)}">${escSvc(v)}</option>`).join("")+'<option value="__new__">&#10133; Ketik baru\u2026</option>';
+  if(current && values.includes(current)){ sel.value=current; inp.hidden=true; inp.value=""; }
+  else if(current){ sel.value="__new__"; inp.hidden=false; inp.value=current; }
+  else { sel.selectedIndex=0; inp.hidden=true; inp.value=""; }
+}
+function pickerValue(selId, inputId){
+  const sel=document.getElementById(selId), inp=document.getElementById(inputId);
+  if(sel.hidden) return inp.value.trim();
+  return sel.value==="__new__" ? inp.value.trim() : sel.value;
+}
+["svcNameSel","svcPlaceSel"].forEach(id=>{
+  document.getElementById(id).addEventListener("change",e=>{
+    const inp=document.getElementById(id.replace("Sel",""));
+    inp.hidden = e.target.value!=="__new__";
+    if(!inp.hidden) inp.focus();
+  });
+});
+document.getElementById("svcDetailsSel").addEventListener("change",e=>{
+  if(e.target.value) document.getElementById("svcDetails").value=e.target.value;
+});
+document.getElementById("svcType").addEventListener("change",()=>{
+  setupPicker("svcNameSel","svcName",uniqSvc("vname",document.getElementById("svcType").value),"");
+});
 function openServiceDlg(id){
   svcEditId=id||null;
   const r=id?services.find(x=>String(x.id)===String(id)):null;
   document.getElementById("dlgServiceTitle").textContent=r?"Ubah Catatan Servis":"Tambah Catatan Servis";
   document.getElementById("svcType").value=r?r.vtype:"Motor";
-  document.getElementById("svcName").value=r?r.vname:"";
+  setupPicker("svcNameSel","svcName",uniqSvc("vname",document.getElementById("svcType").value),r?r.vname:"");
   document.getElementById("svcDate").value=r?r.date:todayKey();
   document.getElementById("svcKm").value=r?r.km:"";
-  document.getElementById("svcPlace").value=r?r.place:"";
+  setupPicker("svcPlaceSel","svcPlace",uniqSvc("place"),r?r.place:"");
+  const dvals=uniqSvc("details");
+  const dsel=document.getElementById("svcDetailsSel");
+  dsel.innerHTML='<option value="">\u2014 Pilih dari riwayat untuk mengisi otomatis \u2014</option>'+dvals.map(v=>`<option value="${escSvc(v)}">${escSvc(v)}</option>`).join("");
+  dsel.hidden=!dvals.length;
   document.getElementById("svcDetails").value=r?r.details:"";
   document.getElementById("svcNote").value=r?r.note:"";
   document.getElementById("dlgService").showModal();
@@ -591,10 +629,10 @@ document.getElementById("addServiceBtn").addEventListener("click",()=>openServic
 document.getElementById("svcCancel").addEventListener("click",()=>document.getElementById("dlgService").close());
 document.getElementById("svcSave").addEventListener("click",()=>{
   const rec={vtype:document.getElementById("svcType").value,
-    vname:document.getElementById("svcName").value.trim(),
+    vname:pickerValue("svcNameSel","svcName"),
     date:document.getElementById("svcDate").value,
     km:document.getElementById("svcKm").value===""?"":Number(document.getElementById("svcKm").value),
-    place:document.getElementById("svcPlace").value.trim(),
+    place:pickerValue("svcPlaceSel","svcPlace"),
     details:document.getElementById("svcDetails").value.trim(),
     note:document.getElementById("svcNote").value.trim()};
   if(!rec.vname){alert("Isi dulu nama kendaraannya.");return;}
