@@ -722,5 +722,30 @@ document.getElementById("svcSave").addEventListener("click",()=>{
 });
 renderServices();
 </script>
+
+<script>
+// Pause otomatis histori acak saat hover / sentuh
+(function(){
+  function wire(cardId, fillId, getTimer, setTimer, tick){
+    const card=document.getElementById(cardId); if(!card) return;
+    let hoverPaused=false, touchResumeTO=null;
+    function pause(){
+      if(getTimer()){ clearInterval(getTimer()); setTimer(null); hoverPaused=true; }
+      const f=document.getElementById(fillId); if(f) f.style.animationPlayState="paused";
+    }
+    function resume(){
+      const f=document.getElementById(fillId); if(f) f.style.animationPlayState="running";
+      if(hoverPaused && !getTimer()){ setTimer(setInterval(tick,5000)); }
+      hoverPaused=false;
+    }
+    card.addEventListener("mouseenter",pause);
+    card.addEventListener("mouseleave",resume);
+    card.addEventListener("touchstart",()=>{ if(touchResumeTO){clearTimeout(touchResumeTO); touchResumeTO=null;} pause(); },{passive:true});
+    card.addEventListener("touchend",()=>{ touchResumeTO=setTimeout(resume,2500); },{passive:true});
+  }
+  wire("spotCard","spotBarFill",()=>spotTimer,v=>{spotTimer=v;},showSpot);
+  wire("svcSpotCard","svcSpotBarFill",()=>svcSpotTimer,v=>{svcSpotTimer=v;},showSvcSpot);
+})();
+</script>
 </body>
 </html>
