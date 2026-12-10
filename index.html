@@ -186,7 +186,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
 <script>
 const DAY_NAMES=["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
 const DAY_FULL=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
@@ -386,24 +386,25 @@ document.getElementById("spotCard").addEventListener("click",()=>{
 showSpot();
 setInterval(showSpot,5000);
 
-// ===== Firebase: login + sinkron data antar perangkat =====
+// ===== Firebase: login + sinkron data antar perangkat (Realtime Database) =====
 const firebaseConfig = {
   apiKey: "AIzaSyCf0R9CFk5Xh7e37PLV_urUFKAmqI3WGmc",
   authDomain: "agenda-fariz.firebaseapp.com",
+  databaseURL: "https://agenda-fariz-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "agenda-fariz",
   storageBucket: "agenda-fariz.firebasestorage.app",
   messagingSenderId: "1026996602407",
   appId: "1:1026996602407:web:785f5477ea5601e364f002"
 };
-let cloudUser=null, cloudDb=null, cloudTimer=null, applyingCloud=false, unsubSnap=null;
-try{ firebase.initializeApp(firebaseConfig); cloudDb=firebase.firestore(); }catch(e){ console.warn("Firebase gagal init", e); }
+let cloudUser=null, cloudDb=null, cloudTimer=null, applyingCloud=false, cloudRef=null;
+try{ firebase.initializeApp(firebaseConfig); cloudDb=firebase.database(); }catch(e){ console.warn("Firebase gagal init", e); }
 const stateStr=()=>JSON.stringify({items:items||[],done:done||{},daily:daily||{}});
 function scheduleCloudSave(){
   if(!cloudUser || !cloudDb || applyingCloud) return;
   const st=document.getElementById("syncStatus"); if(st) st.textContent=" · menyimpan…";
   clearTimeout(cloudTimer);
   cloudTimer=setTimeout(()=>{
-    cloudDb.collection("agenda").doc(cloudUser.uid).set({items:items||[],done:done||{},daily:daily||{},updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
+    cloudDb.ref("agenda/"+cloudUser.uid).set({items:items||[],done:done||{},daily:daily||{},updatedAt:firebase.database.ServerValue.TIMESTAMP})
       .then(()=>{const st2=document.getElementById("syncStatus"); if(st2) st2.textContent=" · tersimpan di cloud ✓";})
       .catch(err=>{const st2=document.getElementById("syncStatus"); if(st2) st2.textContent=" · gagal menyimpan: "+err.message;});
   },700);
@@ -439,19 +440,20 @@ if(cloudDb){
     cloudUser=user;
     document.getElementById("loginForm").hidden=!!user;
     document.getElementById("userBar").hidden=!user;
+    if(cloudRef){ cloudRef.off(); cloudRef=null; }
     if(user){
       document.getElementById("userEmail").textContent=user.email||"";
-      if(unsubSnap) unsubSnap();
-      unsubSnap=cloudDb.collection("agenda").doc(user.uid).onSnapshot(doc=>{
-        if(doc.exists){
-          const d=doc.data();
+      cloudRef=cloudDb.ref("agenda/"+user.uid);
+      cloudRef.on("value", snap=>{
+        const d=snap.val();
+        if(d){
           if(JSON.stringify({items:d.items||[],done:d.done||{},daily:d.daily||{}})!==stateStr()) applyCloudData(d);
           const st=document.getElementById("syncStatus"); if(st) st.textContent=" · tersambung ke cloud ✓";
         } else {
           scheduleCloudSave();
         }
       }, err=>{const st=document.getElementById("syncStatus"); if(st) st.textContent=" · error: "+err.message;});
-    } else if(unsubSnap){ unsubSnap(); unsubSnap=null; }
+    }
   });
 }
 </script>
