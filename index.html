@@ -76,20 +76,23 @@
   #addBtn{background:linear-gradient(135deg,rgba(2,132,199,.9),rgba(124,58,237,.9));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(2,132,199,.35)}
   .spot-card{background:linear-gradient(135deg,rgba(91,91,214,.85) 0%,rgba(139,92,246,.85) 55%,rgba(236,72,153,.85) 130%);backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);border:1px solid rgba(255,255,255,.5);box-shadow:0 12px 36px rgba(99,80,220,.35)}
   .btn{background:rgba(255,255,255,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--border)}
+
+  body.locked .gated{display:none!important}
+  body.locked #appContent{display:none!important}
 </style>
 </head>
-<body>
+<body class="locked">
 <header><div class="wrap">
   <h1>Agenda Fariz</h1>
-  <div class="sub">Jadwal kegiatan harian rutin &middot; <span id="todayLabel"></span></div>
-  <div class="progress"><i id="progBar" style="width:0%"></i></div>
-  <div class="progress-text" id="progText"></div>
+  <div class="sub gated">Jadwal kegiatan harian rutin &middot; <span id="todayLabel"></span></div>
+  <div class="progress gated"><i id="progBar" style="width:0%"></i></div>
+  <div class="progress-text gated" id="progText"></div>
 </div></header>
 <main class="wrap">
   <div id="authBox" style="background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px 18px;margin-bottom:16px;backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);box-shadow:0 8px 32px rgba(31,38,135,.12)">
     <div id="loginForm">
-      <div style="font-weight:700;margin-bottom:4px">Login untuk sinkron antar perangkat</div>
-      <div style="font-size:.88rem;color:var(--muted);margin-bottom:10px">Tanpa login, data hanya tersimpan di browser ini. Login pakai email yang sama di perangkat mana pun, datamu otomatis sama.</div>
+      <div style="font-weight:700;margin-bottom:4px">Login dulu untuk membuka agenda</div>
+      <div style="font-size:.88rem;color:var(--muted);margin-bottom:10px">Agenda hanya bisa dilihat dan diisi setelah login. Setiap akun punya data agenda sendiri — beda email, beda data, walaupun dibuka di browser yang sama. Datamu tersimpan online dan sama di semua perangkat.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <input id="authEmail" type="email" placeholder="Email" style="flex:1;min-width:160px">
         <input id="authPass" type="password" placeholder="Password" style="flex:1;min-width:140px">
@@ -107,6 +110,7 @@
       <button class="icon-btn" id="logoutBtn" style="margin-left:10px">Keluar</button>
     </div>
   </div>
+  <div id="appContent">
   <div class="spot-card" id="spotCard">
     <div class="spot-label">&#10024; Kilas Balik Harian &middot; berganti acak tiap 5 detik</div>
     <div class="spot-body" id="spotBody"><div class="spot-title">Memuat agenda…</div></div>
@@ -131,9 +135,10 @@
   <div id="dailyList"></div>
   <div class="empty" id="dailyEmpty">Belum ada kegiatan khusus di tanggal ini.</div>
   <button class="btn" id="addDailyBtn" style="margin-top:8px">+ Tambah kegiatan tanggal ini</button>
+  </div>
 </main>
 <footer>Agenda Fariz &middot; Perubahan tersimpan otomatis di browser ini</footer>
-<button id="addBtn">+ Tambah Agenda</button>
+<button id="addBtn" class="gated">+ Tambah Agenda</button>
 
 <dialog id="dlg">
   <form method="dialog" id="form">
@@ -449,6 +454,7 @@ if(cloudDb){
   document.getElementById("logoutBtn").addEventListener("click",()=>auth.signOut());
   auth.onAuthStateChanged(user=>{
     cloudUser=user; cloudReady=false;
+    document.body.classList.toggle("locked", !user);
     document.getElementById("loginForm").hidden=!!user;
     document.getElementById("userBar").hidden=!user;
     if(cloudRef){ cloudRef.off(); cloudRef=null; }
@@ -470,6 +476,10 @@ if(cloudDb){
       switchScope("anon");
     }
   });
+}
+if(!cloudDb){
+  document.body.classList.remove("locked");
+  const m=document.getElementById("authMsg"); if(m) m.textContent="Tidak dapat terhubung ke layanan login. Periksa koneksi internet lalu refresh halaman ini.";
 }
 </script>
 </body>
