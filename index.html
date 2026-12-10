@@ -17,7 +17,7 @@
   .now-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:16px;font-size:14px}
   .now-card b{color:var(--accent)}
 
-  .spot-card{position:relative;overflow:hidden;background:linear-gradient(135deg,#5b5bd6 0%,#8b5cf6 55%,#ec4899 130%);color:#fff;border-radius:20px;padding:20px;margin-top:28px;box-shadow:0 10px 28px rgba(99,80,220,.35)}
+  .spot-card{position:relative;overflow:hidden;background:linear-gradient(135deg,#5b5bd6 0%,#8b5cf6 55%,#ec4899 130%);color:#fff;border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:0 10px 28px rgba(99,80,220,.35)}
   .spot-card::before{content:"";position:absolute;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.14);top:-80px;right:-50px}
   .spot-card::after{content:"";position:absolute;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.10);bottom:-55px;left:-25px}
   .spot-card .spot-label{position:relative;z-index:1;display:inline-block;background:rgba(255,255,255,.22);padding:4px 10px;border-radius:999px;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px}
@@ -63,6 +63,11 @@
   <div class="progress-text" id="progText"></div>
 </div></header>
 <main class="wrap">
+  <div class="spot-card" id="spotCard">
+    <div class="spot-label">&#10024; Kilas Balik Harian &middot; berganti acak tiap 5 detik</div>
+    <div class="spot-body" id="spotBody"><div class="spot-title">Memuat agenda…</div></div>
+    <div class="spot-bar"><div class="spot-bar-fill" id="spotBarFill"></div></div>
+  </div>
   <label style="display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px">Riwayat per hari</label>
   <select id="historySelect" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:9px;font:inherit;margin-bottom:14px;background:var(--card)">
     <option value="">Pilih tanggal riwayat…</option>
@@ -81,11 +86,6 @@
   <div id="dailyList"></div>
   <div class="empty" id="dailyEmpty">Belum ada kegiatan khusus di tanggal ini.</div>
   <button class="btn" id="addDailyBtn" style="margin-top:8px">+ Tambah kegiatan tanggal ini</button>
-  <div class="spot-card" id="spotCard">
-    <div class="spot-label">&#10024; Kilas Balik Agenda &middot; berganti acak tiap 5 detik</div>
-    <div class="spot-body" id="spotBody"><div class="spot-title">Memuat agenda…</div></div>
-    <div class="spot-bar"><div class="spot-bar-fill" id="spotBarFill"></div></div>
-  </div>
 </main>
 <footer>Agenda Fariz &middot; Perubahan tersimpan otomatis di browser ini</footer>
 <button id="addBtn">+ Tambah Agenda</button>
@@ -307,27 +307,27 @@ document.getElementById("form").addEventListener("submit",ev=>{
 render();
 
 function spotPool(){
+  const keys=new Set([...Object.keys(done), ...Object.keys(daily)]);
   const pool=[];
-  items.forEach(x=>pool.push({title:x.title, meta:`Agenda rutin &middot; ${x.startTime||"Tanpa jam"}${x.endTime?" \u2013 "+x.endTime:""} &middot; ${x.category}`}));
-  Object.keys(daily).sort().forEach(k=>{
+  [...keys].sort().forEach(k=>{
+    const doneTitles=(done[k]||[]).map(id=>{const it=items.find(i=>i.id===id);return it?it.title:null}).filter(Boolean);
+    const dayDone=(daily[k]||[]).filter(e=>e.done).map(e=>e.title);
+    const all=[...doneTitles,...dayDone];
+    if(!all.length) return;
     const[a,b,c]=k.split("-"); const d=new Date(+a,+b-1,+c);
-    (daily[k]||[]).forEach(e=>pool.push({title:e.title, meta:`${DAY_FULL[d.getDay()]}, ${d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})} &middot; ${e.startTime||"Tanpa jam"} &middot; ${e.category||"Lainnya"}${e.done?" &middot; \u2713 selesai":""}`}));
-  });
-  Object.keys(done).forEach(k=>{
-    const[a,b,c]=k.split("-"); const d=new Date(+a,+b-1,+c);
-    (done[k]||[]).forEach(id=>{const it=items.find(i=>i.id===id); if(it) pool.push({title:it.title, meta:`Selesai pada ${DAY_FULL[d.getDay()]}, ${d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})} &middot; \u2713 sudah dilakukan`});});
+    pool.push({title:`${DAY_FULL[d.getDay()]}, ${d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})}`, lines:all.map(t=>"\u2713 "+t), count:all.length});
   });
   return pool;
 }
 let spotLast=-1;
 function showSpot(){
   const pool=spotPool(); const body=document.getElementById("spotBody");
-  if(!pool.length){body.innerHTML='<div class="spot-title">Belum ada agenda terinput</div>'; return;}
+  if(!pool.length){body.innerHTML='<div class="spot-title">Belum ada kegiatan yang selesai</div><div class="spot-meta">Centang agenda yang sudah dilakukan, nanti riwayat per harinya tampil bergantian di sini.</div>'; const f=document.getElementById("spotBarFill"); if(f){f.classList.remove("run"); void f.offsetWidth; f.classList.add("run");} return;}
   let idx=Math.floor(Math.random()*pool.length);
   if(pool.length>1){while(idx===spotLast){idx=Math.floor(Math.random()*pool.length);}}
   spotLast=idx;
   body.style.opacity=0; body.style.transform="translateY(8px)";
-  setTimeout(()=>{body.innerHTML=""; const t=document.createElement("div"); t.className="spot-title"; t.textContent=pool[idx].title; const m=document.createElement("div"); m.className="spot-meta"; m.innerHTML=pool[idx].meta; body.appendChild(t); body.appendChild(m); body.style.opacity=1; body.style.transform="translateY(0)"; const f=document.getElementById("spotBarFill"); if(f){f.classList.remove("run"); void f.offsetWidth; f.classList.add("run");}},450);
+  setTimeout(()=>{body.innerHTML=""; const t=document.createElement("div"); t.className="spot-title"; t.textContent=pool[idx].title; const m=document.createElement("div"); m.className="spot-meta"; m.style.whiteSpace="pre-line"; m.textContent=pool[idx].lines.join("\n"); const cnt=document.createElement("div"); cnt.className="spot-meta"; cnt.textContent=pool[idx].count+" kegiatan sudah dilakukan hari itu"; body.appendChild(t); body.appendChild(m); body.appendChild(cnt); body.style.opacity=1; body.style.transform="translateY(0)"; const f=document.getElementById("spotBarFill"); if(f){f.classList.remove("run"); void f.offsetWidth; f.classList.add("run");}},450);
 }
 showSpot();
 setInterval(showSpot,5000);
