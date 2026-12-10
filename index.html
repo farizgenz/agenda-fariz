@@ -17,14 +17,14 @@
   .now-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:16px;font-size:14px}
   .now-card b{color:var(--accent)}
 
-  .spot-card{position:relative;overflow:hidden;background:linear-gradient(135deg,#5b5bd6 0%,#8b5cf6 55%,#ec4899 130%);color:#fff;border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:0 10px 28px rgba(99,80,220,.35)}
+  .spot-card{position:relative;overflow:hidden;background:linear-gradient(135deg,#5b5bd6 0%,#8b5cf6 55%,#ec4899 130%);color:#fff;border-radius:20px;padding:24px 26px;margin:4px 0 20px;box-shadow:0 10px 28px rgba(99,80,220,.35)}
   .spot-card::before{content:"";position:absolute;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.14);top:-80px;right:-50px}
   .spot-card::after{content:"";position:absolute;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.10);bottom:-55px;left:-25px}
-  .spot-card .spot-label{position:relative;z-index:1;display:inline-block;background:rgba(255,255,255,.22);padding:4px 10px;border-radius:999px;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px}
-  .spot-card .spot-body{position:relative;z-index:1;transition:opacity .45s ease,transform .45s ease;min-height:58px}
-  .spot-card .spot-title{font-weight:800;font-size:1.3rem;line-height:1.3;text-shadow:0 1px 3px rgba(0,0,0,.18)}
-  .spot-card .spot-meta{color:rgba(255,255,255,.88);font-size:.92rem;margin-top:4px}
-  .spot-bar{position:relative;z-index:1;height:5px;background:rgba(255,255,255,.25);border-radius:99px;margin-top:14px;overflow:hidden}
+  .spot-card .spot-label{position:relative;z-index:1;display:inline-block;background:rgba(255,255,255,.22);padding:5px 12px;border-radius:999px;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:16px}
+  .spot-card .spot-body{position:relative;z-index:1;transition:opacity .45s ease,transform .45s ease;min-height:58px;padding:2px 2px 0}
+  .spot-card .spot-title{font-weight:800;font-size:1.3rem;line-height:1.35;text-shadow:0 1px 3px rgba(0,0,0,.18);margin-bottom:10px}
+  .spot-card .spot-meta{color:rgba(255,255,255,.9);font-size:.95rem;margin-top:6px;line-height:1.75}
+  .spot-bar{position:relative;z-index:1;height:5px;background:rgba(255,255,255,.25);border-radius:99px;margin-top:18px;overflow:hidden}
   .spot-bar-fill{height:100%;width:0;background:#fff;border-radius:99px}
   .spot-bar-fill.run{animation:spotfill 5s linear forwards}
   @keyframes spotfill{from{width:0}to{width:100%}}
