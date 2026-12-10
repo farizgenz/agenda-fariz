@@ -78,6 +78,12 @@
   .spot-card{background:linear-gradient(135deg,rgba(0,20,120,.92) 0%,rgba(0,84,255,.9) 35%,rgba(140,0,255,.9) 70%,rgba(255,46,136,.92) 115%);backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);border:1px solid rgba(255,255,255,.5);box-shadow:0 12px 36px rgba(99,80,220,.35)}
   .btn{background:rgba(255,255,255,.10);color:var(--text);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--border)}
 
+  .veh-strip{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 12px}
+  .veh-card{flex:0 0 auto;min-width:148px;max-width:180px;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px 12px;text-align:center;cursor:pointer;color:var(--text);backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);box-shadow:0 8px 32px rgba(0,10,60,.35);font:inherit}
+  .veh-card.active{outline:3px solid #ff2e88;outline-offset:1px}
+  .veh-logo{width:66px;height:66px;border-radius:50%;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:34px;background:linear-gradient(135deg,#0057ff,#8a00ff 55%,#ff2e88);box-shadow:0 8px 22px rgba(0,60,200,.45)}
+  .veh-name{font-weight:700;font-size:.95rem;line-height:1.3}
+  .veh-meta{font-size:.78rem;color:var(--muted);margin-top:4px;line-height:1.5}
   body.locked .gated{display:none!important}
   body.locked #appContent{display:none!important}
   body.locked main{display:flex;flex-direction:column;justify-content:center;min-height:calc(100dvh - 110px)}
@@ -168,7 +174,9 @@
       <div class="spot-bar"><div class="spot-bar-fill" id="svcSpotBarFill"></div></div>
       <div class="spot-hint">Klik kartu ini untuk langsung membuka catatan servis kendaraan tersebut &rarr;</div>
     </div>
+    <div id="vehicleStrip" class="veh-strip"></div>
     <h3 style="margin:4px 0 10px">Catatan Servis Kendaraan</h3>
+    <div id="svcFilterNote" style="display:none;margin:-4px 0 10px;font-size:.9rem;color:var(--muted)"></div>
     <div id="serviceList"></div>
     <div class="empty" id="serviceEmpty">Belum ada catatan servis. Tambahkan servis motor atau mobil pertamamu.</div>
     <button class="btn" id="addServiceBtn" style="margin-top:8px">+ Tambah Catatan Servis</button>
@@ -565,9 +573,38 @@ function setTab(t){
 document.getElementById("tabHarian").addEventListener("click",()=>setTab("harian"));
 document.getElementById("tabServis").addEventListener("click",()=>setTab("servis"));
 function fmtKm(n){return n===""||n===null||n===undefined?"-":Number(n).toLocaleString("id-ID");}
-function renderServices(){ if(typeof showSvcSpot==="function") showSvcSpot();
+let svcFilter="";
+function vehKey(r){return (r.vtype||"")+"|"+(r.vname||"");}
+function renderVehicles(){
+  const strip=document.getElementById("vehicleStrip"); if(!strip) return;
+  const groups={};
+  (services||[]).forEach(r=>{ const k=vehKey(r); (groups[k]=groups[k]||[]).push(r); });
+  const keys=Object.keys(groups);
+  if(!keys.length){ strip.innerHTML=""; return; }
+  strip.innerHTML=keys.map(k=>{
+    const recs=groups[k].slice().sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    const head=recs[0];
+    return `<button class="veh-card${svcFilter===k?" active":""}" data-veh="${escSvc(k)}">
+      <div class="veh-logo">${head.vtype==="Mobil"?"&#128663;":"&#127949;"}</div>
+      <div class="veh-name">${escSvc(head.vname||head.vtype)}</div>
+      <div class="veh-meta">${escSvc(head.vtype)} &middot; ${recs.length}x servis<br>Terakhir: ${head.date?new Date(head.date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"}):"-"}${head.km!==""&&head.km!==undefined?`<br>${fmtKm(head.km)} km`:""}</div>
+    </button>`;
+  }).join("");
+  strip.querySelectorAll("[data-veh]").forEach(b=>b.addEventListener("click",()=>{
+    svcFilter = svcFilter===b.dataset.veh ? "" : b.dataset.veh;
+    renderServices();
+    document.getElementById("serviceList").scrollIntoView({behavior:"smooth",block:"start"});
+  }));
+  const note=document.getElementById("svcFilterNote");
+  if(svcFilter){
+    const head=(groups[svcFilter]||[])[0];
+    note.style.display=""; note.innerHTML=`Menampilkan servis: <b>${escSvc(head?head.vname:"")}</b> &middot; <a href="#" id="svcFilterClear" style="color:#ff7ab8">tampilkan semua</a>`;
+    document.getElementById("svcFilterClear").addEventListener("click",e=>{e.preventDefault(); svcFilter=""; renderServices();});
+  } else { note.style.display="none"; note.innerHTML=""; }
+}
+function renderServices(){ if(typeof showSvcSpot==="function") showSvcSpot(); renderVehicles();
   const list=document.getElementById("serviceList"); if(!list) return;
-  const arr=[...(services||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  const arr=[...(services||[])].filter(r=>!svcFilter || vehKey(r)===svcFilter).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   document.getElementById("serviceEmpty").style.display=arr.length?"none":"";
   list.innerHTML=arr.map(r=>`<div class="item" id="svc-row-${r.id}"><div class="body">
     <div class="title">${r.vtype==="Mobil"?"&#128663;":"&#127949;"} ${escSvc(r.vname||r.vtype)} <span class="meta">(${escSvc(r.vtype)})</span></div>
