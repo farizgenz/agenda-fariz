@@ -556,12 +556,12 @@ if(cloudDb){cloudDb.ref("farizgenzSite").on("value",snap=>{const d=snap.val()||{
 const stateStr=()=>JSON.stringify({items:items||[],done:done||{},daily:daily||{},services:services||[]});
 function scheduleCloudSave(){
   if(!cloudUser || !cloudDb || applyingCloud || !cloudReady) return;
-  const st=document.getElementById("syncStatus"); if(st) st.textContent=" · menyimpan…";
+  const st=document.getElementById("syncStatus"); if(st) st.textContent="menyimpan…";
   clearTimeout(cloudTimer);
   cloudTimer=setTimeout(()=>{
     cloudDb.ref("agenda/"+cloudUser.uid).set({items:items||[],done:done||{},daily:daily||{},services:services||[],updatedAt:firebase.database.ServerValue.TIMESTAMP})
-      .then(()=>{const st2=document.getElementById("syncStatus"); if(st2) st2.textContent=" · tersimpan di cloud ✓";})
-      .catch(err=>{const st2=document.getElementById("syncStatus"); if(st2) st2.textContent=" · gagal menyimpan: "+err.message;});
+      .then(()=>{const st2=document.getElementById("syncStatus"); if(st2) st2.textContent="tersimpan di cloud ✓";})
+      .catch(err=>{const st2=document.getElementById("syncStatus"); if(st2) st2.textContent="gagal menyimpan: "+err.message;});
   },700);
 }
 function applyCloudData(d){
@@ -607,11 +607,11 @@ if(cloudDb){
         const d=snap.val();
         if(d){
           if(JSON.stringify({items:d.items||[],done:d.done||{},daily:d.daily||{},services:d.services||[]})!==stateStr()) applyCloudData(d);
-          const st=document.getElementById("syncStatus"); if(st) st.textContent=" · tersambung ke cloud ✓";
+          const st=document.getElementById("syncStatus"); if(st) st.textContent="tersambung ke cloud ✓";
         } else {
           scheduleCloudSave();
         }
-      }, err=>{const st=document.getElementById("syncStatus"); if(st) st.textContent=" · error: "+err.message;});
+      }, err=>{const st=document.getElementById("syncStatus"); if(st) st.textContent="error: "+err.message;});
     } else {
       switchScope("anon");
     }
