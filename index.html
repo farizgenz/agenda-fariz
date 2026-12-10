@@ -51,6 +51,10 @@
   <div class="progress-text" id="progText"></div>
 </div></header>
 <main class="wrap">
+  <div class="spot-card" id="spotCard">
+    <div class="spot-label">Agenda yang sudah terinput &middot; berganti acak tiap 5 detik</div>
+    <div class="spot-body" id="spotBody"><div class="spot-title">Memuat agenda…</div></div>
+  </div>
   <label style="display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px">Riwayat per hari</label>
   <select id="historySelect" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:9px;font:inherit;margin-bottom:14px;background:var(--card)">
     <option value="">Pilih tanggal riwayat…</option>
@@ -288,6 +292,32 @@ document.getElementById("form").addEventListener("submit",ev=>{
   save(LS_ITEMS,items); dlg.close(); render();
 });
 render();
+
+function spotPool(){
+  const pool=[];
+  items.forEach(x=>pool.push({title:x.title, meta:`Agenda rutin &middot; ${x.startTime||"Tanpa jam"}${x.endTime?" \u2013 "+x.endTime:""} &middot; ${x.category}`}));
+  Object.keys(daily).sort().forEach(k=>{
+    const[a,b,c]=k.split("-"); const d=new Date(+a,+b-1,+c);
+    (daily[k]||[]).forEach(e=>pool.push({title:e.title, meta:`${DAY_FULL[d.getDay()]}, ${d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})} &middot; ${e.startTime||"Tanpa jam"} &middot; ${e.category||"Lainnya"}${e.done?" &middot; \u2713 selesai":""}`}));
+  });
+  Object.keys(done).forEach(k=>{
+    const[a,b,c]=k.split("-"); const d=new Date(+a,+b-1,+c);
+    (done[k]||[]).forEach(id=>{const it=items.find(i=>i.id===id); if(it) pool.push({title:it.title, meta:`Selesai pada ${DAY_FULL[d.getDay()]}, ${d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})} &middot; \u2713 sudah dilakukan`});});
+  });
+  return pool;
+}
+let spotLast=-1;
+function showSpot(){
+  const pool=spotPool(); const body=document.getElementById("spotBody");
+  if(!pool.length){body.innerHTML='<div class="spot-title">Belum ada agenda terinput</div>'; return;}
+  let idx=Math.floor(Math.random()*pool.length);
+  if(pool.length>1){while(idx===spotLast){idx=Math.floor(Math.random()*pool.length);}}
+  spotLast=idx;
+  body.style.opacity=0;
+  setTimeout(()=>{body.innerHTML=""; const t=document.createElement("div"); t.className="spot-title"; t.textContent=pool[idx].title; const m=document.createElement("div"); m.className="spot-meta"; m.innerHTML=pool[idx].meta; body.appendChild(t); body.appendChild(m); body.style.opacity=1;},450);
+}
+showSpot();
+setInterval(showSpot,5000);
 </script>
 </body>
 </html>
