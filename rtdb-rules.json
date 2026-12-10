@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "agenda": {
+      "$userId": {
+        ".read": "$userId === auth.uid",
+        ".write": "$userId === auth.uid"
+      }
+    }
+  }
+}
