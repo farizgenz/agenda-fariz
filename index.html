@@ -131,6 +131,11 @@
     </div>
   </div>
   <div id="appContent">
+  <div style="display:flex;gap:8px;margin-bottom:16px">
+    <button class="btn primary" id="tabHarian" style="flex:1">&#128197; Agenda Harian</button>
+    <button class="btn" id="tabServis" style="flex:1">&#128295; Agenda Servis</button>
+  </div>
+  <div id="harianView">
   <div class="spot-card" id="spotCard">
     <div class="spot-label">&#10024; Kilas Balik Harian &middot; berganti acak tiap 5 detik</div>
     <div class="spot-body" id="spotBody"><div class="spot-title">Memuat agenda…</div></div>
@@ -155,6 +160,13 @@
   <div id="dailyList"></div>
   <div class="empty" id="dailyEmpty">Belum ada kegiatan khusus di tanggal ini.</div>
   <button class="btn" id="addDailyBtn" style="margin-top:8px">+ Tambah kegiatan tanggal ini</button>
+  </div>
+  <div id="servisView" hidden>
+    <h3 style="margin:4px 0 10px">Catatan Servis Kendaraan</h3>
+    <div id="serviceList"></div>
+    <div class="empty" id="serviceEmpty">Belum ada catatan servis. Tambahkan servis motor atau mobil pertamamu.</div>
+    <button class="btn" id="addServiceBtn" style="margin-top:8px">+ Tambah Catatan Servis</button>
+  </div>
   </div>
 </main>
 <footer>Agenda Fariz &middot; Perubahan tersimpan otomatis di browser ini</footer>
@@ -239,13 +251,15 @@ if(!items){items=SEED.map((x,i)=>({id:Date.now()+i,...x}));save(LS_ITEMS,items);
 let done=load(LS_DONE,{});
 const LS_DAILY="agendaFarizDaily";
 let daily=load(LS_DAILY,{});
+const LS_SERVICES="agendaFarizServices";
+let services=load(LS_SERVICES,[]);
 const SEED_ITEMS=JSON.parse(JSON.stringify(items));
 function switchScope(newScope){
   scope=newScope;
   items=load(LS_ITEMS,null);
   if(!items){items=JSON.parse(JSON.stringify(SEED_ITEMS)); save(LS_ITEMS,items);}
-  done=load(LS_DONE,{}); daily=load(LS_DAILY,{});
-  render(); showSpot();
+  done=load(LS_DONE,{}); daily=load(LS_DAILY,{}); services=load(LS_SERVICES,[]);
+  render(); showSpot(); if(typeof renderServices==="function") renderServices();
 }
 const fmtKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const todayKey=()=>fmtKey(new Date());
@@ -434,25 +448,26 @@ const firebaseConfig = {
 };
 let cloudUser=null, cloudDb=null, cloudTimer=null, applyingCloud=false, cloudRef=null, cloudReady=false;
 try{ firebase.initializeApp(firebaseConfig); cloudDb=firebase.database(); }catch(e){ console.warn("Firebase gagal init", e); }
-const stateStr=()=>JSON.stringify({items:items||[],done:done||{},daily:daily||{}});
+const stateStr=()=>JSON.stringify({items:items||[],done:done||{},daily:daily||{},services:services||[]});
 function scheduleCloudSave(){
   if(!cloudUser || !cloudDb || applyingCloud || !cloudReady) return;
   const st=document.getElementById("syncStatus"); if(st) st.textContent=" · menyimpan…";
   clearTimeout(cloudTimer);
   cloudTimer=setTimeout(()=>{
-    cloudDb.ref("agenda/"+cloudUser.uid).set({items:items||[],done:done||{},daily:daily||{},updatedAt:firebase.database.ServerValue.TIMESTAMP})
+    cloudDb.ref("agenda/"+cloudUser.uid).set({items:items||[],done:done||{},daily:daily||{},services:services||[],updatedAt:firebase.database.ServerValue.TIMESTAMP})
       .then(()=>{const st2=document.getElementById("syncStatus"); if(st2) st2.textContent=" · tersimpan di cloud ✓";})
       .catch(err=>{const st2=document.getElementById("syncStatus"); if(st2) st2.textContent=" · gagal menyimpan: "+err.message;});
   },700);
 }
 function applyCloudData(d){
   applyingCloud=true;
-  items=d.items||[]; done=d.done||{}; daily=d.daily||{};
+  items=d.items||[]; done=d.done||{}; daily=d.daily||{}; services=d.services||[];
   localStorage.setItem(LS_ITEMS+":"+scope,JSON.stringify(items));
   localStorage.setItem(LS_DONE+":"+scope,JSON.stringify(done));
   localStorage.setItem(LS_DAILY+":"+scope,JSON.stringify(daily));
+  localStorage.setItem(LS_SERVICES+":"+scope,JSON.stringify(services));
   applyingCloud=false;
-  render(); showSpot();
+  render(); showSpot(); if(typeof renderServices==="function") renderServices();
 }
 function authError(e){
   const map={"auth/invalid-email":"Format email tidak valid.","auth/user-not-found":"Akun tidak ditemukan, coba klik Daftar dulu.","auth/wrong-password":"Password salah.","auth/invalid-credential":"Email atau password salah.","auth/email-already-in-use":"Email sudah terdaftar, silakan langsung Masuk.","auth/weak-password":"Password terlalu lemah, minimal 6 karakter.","auth/unauthorized-domain":"Domain web ini belum diizinkan di Firebase. Tambahkan farizgenz.github.io di Authentication > Settings > Authorized domains.","auth/popup-closed-by-user":"Jendela login Google ditutup sebelum selesai."};
@@ -486,7 +501,7 @@ if(cloudDb){
         cloudReady=true;
         const d=snap.val();
         if(d){
-          if(JSON.stringify({items:d.items||[],done:d.done||{},daily:d.daily||{}})!==stateStr()) applyCloudData(d);
+          if(JSON.stringify({items:d.items||[],done:d.done||{},daily:d.daily||{},services:d.services||[]})!==stateStr()) applyCloudData(d);
           const st=document.getElementById("syncStatus"); if(st) st.textContent=" · tersambung ke cloud ✓";
         } else {
           scheduleCloudSave();
@@ -501,6 +516,94 @@ if(!cloudDb){
   document.body.classList.remove("locked");
   const m=document.getElementById("authMsg"); if(m) m.textContent="Tidak dapat terhubung ke layanan login. Periksa koneksi internet lalu refresh halaman ini.";
 }
+</script>
+
+<dialog id="dlgService">
+  <form method="dialog">
+    <h3 id="dlgServiceTitle" style="margin:0">Tambah Catatan Servis</h3>
+    <label>Jenis kendaraan</label>
+    <select id="svcType"><option value="Motor">&#127949; Motor</option><option value="Mobil">&#128663; Mobil</option></select>
+    <label>Nama kendaraan (merk / plat nomor)</label>
+    <input id="svcName" placeholder="cth: Vario 160 / B 1234 ABC">
+    <div class="row">
+      <div><label>Tanggal servis</label><input id="svcDate" type="date"></div>
+      <div><label>KM saat servis</label><input id="svcKm" type="number" min="0" placeholder="cth: 12500"></div>
+    </div>
+    <label>Diservis di mana (nama bengkel / tempat)</label>
+    <input id="svcPlace" placeholder="cth: AHASS Mawar / Bengkel Pak Budi">
+    <label>Apa saja yang diservis</label>
+    <textarea id="svcDetails" rows="3" placeholder="cth: Ganti oli mesin, ganti filter udara, servis CVT"></textarea>
+    <label>Catatan (opsional)</label>
+    <input id="svcNote" placeholder="cth: Servis berikutnya di 16.000 km">
+    <div class="dlg-btns">
+      <button class="btn" id="svcCancel" type="button">Batal</button>
+      <button class="btn primary" id="svcSave" type="button">Simpan</button>
+    </div>
+  </form>
+</dialog>
+<script>
+let svcEditId=null;
+function setTab(t){
+  const harian=t==="harian";
+  document.getElementById("harianView").hidden=!harian;
+  document.getElementById("servisView").hidden=harian;
+  document.getElementById("tabHarian").classList.toggle("primary",harian);
+  document.getElementById("tabServis").classList.toggle("primary",!harian);
+  document.getElementById("addBtn").style.display=harian?"":"none";
+  if(!harian) renderServices();
+}
+document.getElementById("tabHarian").addEventListener("click",()=>setTab("harian"));
+document.getElementById("tabServis").addEventListener("click",()=>setTab("servis"));
+function fmtKm(n){return n===""||n===null||n===undefined?"-":Number(n).toLocaleString("id-ID");}
+function renderServices(){
+  const list=document.getElementById("serviceList"); if(!list) return;
+  const arr=[...(services||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  document.getElementById("serviceEmpty").style.display=arr.length?"none":"";
+  list.innerHTML=arr.map(r=>`<div class="item"><div class="body">
+    <div class="title">${r.vtype==="Mobil"?"&#128663;":"&#127949;"} ${esc(r.vname||r.vtype)} <span class="meta">(${esc(r.vtype)})</span></div>
+    <div class="meta">&#128197; ${r.date?new Date(r.date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}):"-"} &middot; &#128739; ${fmtKm(r.km)} km &middot; &#128205; ${esc(r.place||"-")}</div>
+    <div class="note"><b>Yang diservis:</b> ${esc(r.details||"-")}</div>
+    ${r.note?`<div class="note">${esc(r.note)}</div>`:""}
+  </div><div class="actions">
+    <button class="icon-btn" data-svc-edit="${r.id}">&#9998;</button>
+    <button class="icon-btn" data-svc-del="${r.id}">&#128465;</button>
+  </div></div>`).join("");
+  list.querySelectorAll("[data-svc-edit]").forEach(b=>b.addEventListener("click",()=>openServiceDlg(b.dataset.svcEdit)));
+  list.querySelectorAll("[data-svc-del]").forEach(b=>b.addEventListener("click",()=>{
+    if(confirm("Hapus catatan servis ini?")){ services=services.filter(x=>String(x.id)!==String(b.dataset.svcDel)); save(LS_SERVICES,services); renderServices(); }
+  }));
+}
+function openServiceDlg(id){
+  svcEditId=id||null;
+  const r=id?services.find(x=>String(x.id)===String(id)):null;
+  document.getElementById("dlgServiceTitle").textContent=r?"Ubah Catatan Servis":"Tambah Catatan Servis";
+  document.getElementById("svcType").value=r?r.vtype:"Motor";
+  document.getElementById("svcName").value=r?r.vname:"";
+  document.getElementById("svcDate").value=r?r.date:todayKey();
+  document.getElementById("svcKm").value=r?r.km:"";
+  document.getElementById("svcPlace").value=r?r.place:"";
+  document.getElementById("svcDetails").value=r?r.details:"";
+  document.getElementById("svcNote").value=r?r.note:"";
+  document.getElementById("dlgService").showModal();
+}
+document.getElementById("addServiceBtn").addEventListener("click",()=>openServiceDlg(null));
+document.getElementById("svcCancel").addEventListener("click",()=>document.getElementById("dlgService").close());
+document.getElementById("svcSave").addEventListener("click",()=>{
+  const rec={vtype:document.getElementById("svcType").value,
+    vname:document.getElementById("svcName").value.trim(),
+    date:document.getElementById("svcDate").value,
+    km:document.getElementById("svcKm").value===""?"":Number(document.getElementById("svcKm").value),
+    place:document.getElementById("svcPlace").value.trim(),
+    details:document.getElementById("svcDetails").value.trim(),
+    note:document.getElementById("svcNote").value.trim()};
+  if(!rec.vname){alert("Isi dulu nama kendaraannya.");return;}
+  if(!rec.date){alert("Isi dulu tanggal servisnya.");return;}
+  if(svcEditId){ const i=services.findIndex(x=>String(x.id)===String(svcEditId)); if(i>=0) services[i]={...services[i],...rec}; }
+  else services.push({id:Date.now(),...rec});
+  save(LS_SERVICES,services); renderServices();
+  document.getElementById("dlgService").close();
+});
+renderServices();
 </script>
 </body>
 </html>
