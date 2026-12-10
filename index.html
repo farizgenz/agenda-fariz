@@ -204,13 +204,24 @@ const SEED=[
  {title:"Tidur",startTime:"22:00",endTime:"",days:[0,1,2,3,4,5,6],category:"Istirahat",note:""}
 ];
 const LS_ITEMS="agendaFarizItems", LS_DONE="agendaFarizDone";
-function load(k,fb){try{const v=JSON.parse(localStorage.getItem(k));return v??fb}catch(e){return fb}}
-function save(k,v){localStorage.setItem(k,JSON.stringify(v)); if(typeof scheduleCloudSave==="function") scheduleCloudSave();}
+let scope="anon";
+function load(k,fb){try{const v=JSON.parse(localStorage.getItem(k+":"+scope));return v??fb}catch(e){return fb}}
+function save(k,v){localStorage.setItem(k+":"+scope,JSON.stringify(v)); if(typeof scheduleCloudSave==="function") scheduleCloudSave();}
+// migrasi data lama (tanpa scope) ke scope anon
+["agendaFarizItems","agendaFarizDone","agendaFarizDaily"].forEach(k=>{try{if(localStorage.getItem(k+":anon")===null && localStorage.getItem(k)!==null) localStorage.setItem(k+":anon",localStorage.getItem(k));}catch(e){}});
 let items=load(LS_ITEMS,null);
 if(!items){items=SEED.map((x,i)=>({id:Date.now()+i,...x}));save(LS_ITEMS,items);}
 let done=load(LS_DONE,{});
 const LS_DAILY="agendaFarizDaily";
 let daily=load(LS_DAILY,{});
+const SEED_ITEMS=JSON.parse(JSON.stringify(items));
+function switchScope(newScope){
+  scope=newScope;
+  items=load(LS_ITEMS,null);
+  if(!items){items=JSON.parse(JSON.stringify(SEED_ITEMS)); save(LS_ITEMS,items);}
+  done=load(LS_DONE,{}); daily=load(LS_DAILY,{});
+  render(); showSpot();
+}
 const fmtKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const todayKey=()=>fmtKey(new Date());
 let selKey=todayKey();
@@ -396,11 +407,11 @@ const firebaseConfig = {
   messagingSenderId: "1026996602407",
   appId: "1:1026996602407:web:785f5477ea5601e364f002"
 };
-let cloudUser=null, cloudDb=null, cloudTimer=null, applyingCloud=false, cloudRef=null;
+let cloudUser=null, cloudDb=null, cloudTimer=null, applyingCloud=false, cloudRef=null, cloudReady=false;
 try{ firebase.initializeApp(firebaseConfig); cloudDb=firebase.database(); }catch(e){ console.warn("Firebase gagal init", e); }
 const stateStr=()=>JSON.stringify({items:items||[],done:done||{},daily:daily||{}});
 function scheduleCloudSave(){
-  if(!cloudUser || !cloudDb || applyingCloud) return;
+  if(!cloudUser || !cloudDb || applyingCloud || !cloudReady) return;
   const st=document.getElementById("syncStatus"); if(st) st.textContent=" · menyimpan…";
   clearTimeout(cloudTimer);
   cloudTimer=setTimeout(()=>{
@@ -412,9 +423,9 @@ function scheduleCloudSave(){
 function applyCloudData(d){
   applyingCloud=true;
   items=d.items||[]; done=d.done||{}; daily=d.daily||{};
-  localStorage.setItem(LS_ITEMS,JSON.stringify(items));
-  localStorage.setItem(LS_DONE,JSON.stringify(done));
-  localStorage.setItem(LS_DAILY,JSON.stringify(daily));
+  localStorage.setItem(LS_ITEMS+":"+scope,JSON.stringify(items));
+  localStorage.setItem(LS_DONE+":"+scope,JSON.stringify(done));
+  localStorage.setItem(LS_DAILY+":"+scope,JSON.stringify(daily));
   applyingCloud=false;
   render(); showSpot();
 }
@@ -437,14 +448,16 @@ if(cloudDb){
   });
   document.getElementById("logoutBtn").addEventListener("click",()=>auth.signOut());
   auth.onAuthStateChanged(user=>{
-    cloudUser=user;
+    cloudUser=user; cloudReady=false;
     document.getElementById("loginForm").hidden=!!user;
     document.getElementById("userBar").hidden=!user;
     if(cloudRef){ cloudRef.off(); cloudRef=null; }
     if(user){
       document.getElementById("userEmail").textContent=user.email||"";
+      switchScope("u:"+user.uid);
       cloudRef=cloudDb.ref("agenda/"+user.uid);
       cloudRef.on("value", snap=>{
+        cloudReady=true;
         const d=snap.val();
         if(d){
           if(JSON.stringify({items:d.items||[],done:d.done||{},daily:d.daily||{}})!==stateStr()) applyCloudData(d);
@@ -453,6 +466,8 @@ if(cloudDb){
           scheduleCloudSave();
         }
       }, err=>{const st=document.getElementById("syncStatus"); if(st) st.textContent=" · error: "+err.message;});
+    } else {
+      switchScope("anon");
     }
   });
 }
