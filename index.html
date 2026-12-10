@@ -631,8 +631,8 @@ function showSvcSpot(){
   if(svcSpotPool.length>1){ while(n===svcSpotIdx) n=Math.floor(Math.random()*svcSpotPool.length); }
   svcSpotIdx=n;
   const recs=svcSpotPool[n], head=recs[0];
-  const lines=recs.slice(0,4).map(r=>`&#128197; ${r.date?new Date(r.date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}):"-"} \u2014 ${escSvc(r.details||"-")}`).join("<br>");
-  const more=recs.length>4?`<br>+${recs.length-4} servis lainnya`:"";
+  const lines=recs.map(r=>`&#128197; ${r.date?new Date(r.date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}):"-"} \u2014 ${escSvc(r.details||"-")}`).join("<br>");
+  const more="";
   body.style.opacity=0;
   setTimeout(()=>{
     body.innerHTML=`<div class="spot-title">${head.vtype==="Mobil"?"&#128663;":"&#127949;"} ${escSvc(head.vname||head.vtype)} <span style="font-size:.85rem;font-weight:600">(${escSvc(head.vtype)} \u00b7 ${recs.length}x servis)</span></div><div class="spot-meta">${lines}${more}</div>`;
