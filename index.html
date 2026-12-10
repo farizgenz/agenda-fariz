@@ -92,6 +92,9 @@
   body::after{animation:liquidFloat 15s ease-in-out infinite alternate-reverse}
   @keyframes liquidFloat2{from{transform:translate(0,0) scale(1) rotate(0deg)}to{transform:translate(120px,90px) scale(1.3) rotate(25deg)}}
   body::before,body::after{animation-name:liquidFloat2}
+
+  body{background-size:170% 170%;animation:bodyShift 26s ease-in-out infinite alternate}
+  @keyframes bodyShift{from{background-position:0% 0%,100% 0%,50% 100%,100% 100%,0% 0%}to{background-position:45% 35%,55% 45%,55% 55%,35% 65%,0% 0%}}
 </style>
 </head>
 <body class="locked">
