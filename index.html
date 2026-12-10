@@ -82,6 +82,7 @@
   .veh-card{flex:0 0 auto;min-width:148px;max-width:180px;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px 12px;text-align:center;cursor:pointer;color:var(--text);backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);box-shadow:0 8px 32px rgba(0,10,60,.35);font:inherit}
   .veh-card.active{outline:3px solid #ff2e88;outline-offset:1px}
   .veh-logo{width:66px;height:66px;border-radius:50%;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:34px;background:linear-gradient(135deg,#0057ff,#8a00ff 55%,#ff2e88);box-shadow:0 8px 22px rgba(0,60,200,.45)}
+  .veh-cat{display:inline-block;margin:0 auto 6px;padding:3px 12px;border-radius:999px;font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:linear-gradient(90deg,#0057ff,#8a00ff,#ff2e88)}
   .veh-name{font-weight:700;font-size:.95rem;line-height:1.3}
   .veh-meta{font-size:.78rem;color:var(--muted);margin-top:4px;line-height:1.5}
   body.locked .gated{display:none!important}
@@ -586,6 +587,7 @@ function renderVehicles(){
     const head=recs[0];
     return `<button class="veh-card${svcFilter===k?" active":""}" data-veh="${escSvc(k)}">
       <div class="veh-logo">${head.vtype==="Mobil"?"&#128663;":"&#127949;"}</div>
+      <div><span class="veh-cat">${escSvc(head.vtype)}</span></div>
       <div class="veh-name">${escSvc(head.vname||head.vtype)}</div>
       <div class="veh-meta">${escSvc(head.vtype)} &middot; ${recs.length}x servis<br>Terakhir: ${head.date?new Date(head.date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"}):"-"}${head.km!==""&&head.km!==undefined?`<br>${fmtKm(head.km)} km`:""}</div>
     </button>`;
