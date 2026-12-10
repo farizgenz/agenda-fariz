@@ -448,7 +448,7 @@ document.getElementById("spotCard").addEventListener("click",()=>{
   document.getElementById("list").scrollIntoView({behavior:"smooth",block:"start"});
 });
 showSpot();
-setInterval(showSpot,5000);
+let spotTimer=setInterval(showSpot,5000);
 
 // ===== Firebase: login + sinkron data antar perangkat (Realtime Database) =====
 const firebaseConfig = {
