@@ -165,7 +165,10 @@ html[data-theme="light"] dialog{background:#f7fee7!important}
 <dialog id="dlgQna" style="border:none;border-radius:18px;padding:22px;max-width:min(520px,92vw);width:100%">
   <h3 id="qnaTitle" style="margin:0 0 12px">🤖 QnA AI</h3>
   <div style="display:flex;gap:8px">
-    <input id="qnaInput" style="flex:1;padding:12px;border:1px solid var(--border);border-radius:12px;font:inherit" placeholder="Tulis pertanyaanmu…">
+    <div style="flex:1;position:relative;display:flex">
+      <input id="qnaInput" style="flex:1;padding:12px 40px 12px 12px;border:1px solid var(--border);border-radius:12px;font:inherit" placeholder="Tulis pertanyaanmu…">
+      <button id="qnaClear" type="button" aria-label="Hapus pertanyaan" title="Hapus pertanyaan" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:none;border-radius:50%;background:rgba(120,120,120,.22);color:inherit;font-size:15px;font-weight:700;cursor:pointer;display:none;align-items:center;justify-content:center">✕</button>
+    </div>
     <button class="btn primary" id="qnaAskBtn" type="button">Tanya</button>
   </div>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
@@ -943,38 +946,51 @@ renderServices();
     paintNotif();
   });
 })();
-// ===== QnA AI (jawab dari data sendiri) =====
-const QA_STOP=new Set("kapan saja saya aku tidak belum pernah terakhir berapa kali apa yang di ke dari dan atau ini itu ada dong ya tolong kasih tau tahu info tentang ganti servis service motor mobil kendaraan terakhirnya kapan".split(" "));
+// ===== QnA AI (jawab dari data sendiri, pencocokan ketat) =====
+const QA_STOP=new Set("kapan saja saya aku tidak belum pernah terakhir berapa kali apa yang di ke dari dan atau ini itu ada dong ya tolong kasih tau tahu info tentang terakhirnya apakah sudah".split(" "));
 const qaNorm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean);
+const qaStem=w=>w.replace(/(nya|lah|kah)$/,"").replace(/(kan|an|i)$/,"");
 const qaKeys=q=>qaNorm(q).filter(w=>!QA_STOP.has(w)&&w.length>2);
 const qaFmt=k=>{const[a,b,c]=k.split("-");return new Date(+a,+b-1,+c).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});};
+// kata cocok hanya jika sama persis / akar kata sama / awalan panjang (>=5 huruf), bukan potongan acak
+const qaWord=(k,w)=>k===w||qaStem(k)===qaStem(w)||(k.length>=5&&w.startsWith(k))||(w.length>=5&&k.startsWith(w));
+// semua kata kunci harus cocok dalam satu judul (AND), skor = jumlah kata judul yang cocok
+function qaScore(keys,text){const words=qaNorm(text);let hit=0;for(const k of keys){if(words.some(w=>qaWord(k,w)))hit++;else return -1;}return hit;}
 function qaHarian(q){
   const keys=qaKeys(q), low=q.toLowerCase();
   if(!keys.length) return "Sebutkan nama kegiatannya ya, contoh: “kapan saja saya tidak luluran?” atau “terakhir saya olahraga kapan?”";
-  const match=t=>{const n=qaNorm(t);return keys.some(k=>n.some(w=>w.includes(k)||k.includes(w)));};
-  const routine=items.filter(x=>match(x.title+" "+(x.category||"")+" "+(x.note||"")));
+  // kandidat: kegiatan rutin + kegiatan per tanggal, hanya yang SEMUA kata kuncinya cocok di judul
+  const routine=items.map(x=>({x,sc:qaScore(keys,x.title)})).filter(o=>o.sc>=0).map(o=>o.x);
   const dailyHits=[];
-  Object.keys(daily||{}).forEach(k=>{(daily[k]||[]).forEach(e=>{if(match(e.title))dailyHits.push({date:k,title:e.title,done:!!e.done});});});
-  if(!routine.length&&!dailyHits.length) return "Aku tidak menemukan kegiatan yang cocok dengan kata “"+keys.join(" ")+"” di agenda harianmu. Coba pakai nama kegiatan persis seperti yang kamu input.";
+  Object.keys(daily||{}).forEach(k=>{(daily[k]||[]).forEach(e=>{if(qaScore(keys,e.title)>=0)dailyHits.push({date:k,title:e.title,done:!!e.done});});});
+  if(!routine.length&&!dailyHits.length){
+    const all=[...new Set([...items.map(x=>x.title),...Object.values(daily||{}).flat().map(e=>e.title)])];
+    return "Aku tidak menemukan kegiatan “"+keys.join(" ")+"” di agenda harianmu, jadi aku tidak mau mengarang jawaban.\nKegiatan yang tercatat: "+(all.slice(0,12).join(", ")||"belum ada")+".\nCoba tanya pakai nama kegiatan persis seperti itu.";
+  }
   const names=[...new Set([...routine.map(x=>x.title),...dailyHits.map(x=>x.title)])];
   const doneDates=new Set(), notDates=new Set();
   routine.forEach(x=>{
-    const recKeys=[...Object.keys(done||{}),...Object.keys(daily||{})].sort();
-    const start=recKeys[0]||todayKey();
-    let d=new Date(start+"T00:00:00"); const end=new Date(todayKey()+"T00:00:00");
-    while(d<=end){const k=fmtKey(d);
-      if((x.days||[]).includes(d.getDay())){ if((done[k]||[]).includes(x.id)) doneDates.add(k); else if(k<todayKey()) notDates.add(k); }
-      d.setDate(d.getDate()+1);}
+    const myDone=Object.keys(done||{}).filter(k=>(done[k]||[]).includes(x.id)).sort();
+    myDone.forEach(k=>doneDates.add(k));
+    // tanggal terlewat hanya dihitung sejak kegiatan ini pertama kali tercatat selesai,
+    // supaya tanggal sebelum kegiatan itu ada tidak ikut terhitung salah
+    if(myDone.length){
+      let d=new Date(myDone[0]+"T00:00:00"); const end=new Date(todayKey()+"T00:00:00");
+      while(d<end){const k=fmtKey(d);
+        if((x.days||[]).includes(d.getDay())&&!(done[k]||[]).includes(x.id)) notDates.add(k);
+        d.setDate(d.getDate()+1);}
+    }
   });
   dailyHits.forEach(h=>{h.done?doneDates.add(h.date):notDates.add(h.date);});
-  const doneArr=[...doneDates].sort(), notArr=[...notDates].filter(k=>!doneDates.has(k)).sort();
+  const doneArr=[...doneDates].sort(), notArr=[...notDates].filter(k=>!doneDates.has(k)&&k<todayKey()).sort();
   const list=a=>a.slice(-15).map(k=>"• "+qaFmt(k)).join("\n")+(a.length>15?"\n…dan "+(a.length-15)+" tanggal lainnya":"");
   if(/tidak|belum|skip|bolos|lewat/.test(low)){
-    if(!notArr.length) return "Untuk “"+names.join(", ")+"”: tidak ada tanggal tercatat kamu melewatkannya. Mantap! ✅";
-    return "Kamu tidak melakukan “"+names.join(", ")+"” pada "+notArr.length+" tanggal tercatat:\n"+list(notArr);
+    if(!doneArr.length) return "“"+names.join(", ")+"” belum pernah tercatat selesai, jadi belum bisa dihitung tanggal terlewatnya. Centang dulu kegiatannya saat sudah dilakukan ya.";
+    if(!notArr.length) return "Untuk “"+names.join(", ")+"”: sejak pertama tercatat selesai ("+qaFmt(doneArr[0])+"), tidak ada jadwal yang terlewat. Mantap! ✅";
+    return "Kamu tidak melakukan “"+names.join(", ")+"” pada "+notArr.length+" tanggal (dihitung sejak pertama tercatat selesai, "+qaFmt(doneArr[0])+"; hari ini tidak dihitung):\n"+list(notArr);
   }
   if(/terakhir/.test(low)){
-    if(!doneArr.length) return "“"+names.join(", ")+"” belum pernah tercatat selesai di agendamu.";
+    if(!doneArr.length) return "“"+names.join(", ")+"” ada di agendamu tapi belum pernah tercatat selesai.";
     return "Terakhir kamu melakukan “"+names.join(", ")+"” pada "+qaFmt(doneArr[doneArr.length-1])+".";
   }
   if(/berapa/.test(low)) return "“"+names.join(", ")+"” tercatat selesai "+doneArr.length+" kali"+(doneArr.length?", terakhir "+qaFmt(doneArr[doneArr.length-1]):"")+".";
@@ -982,17 +998,18 @@ function qaHarian(q){
   return "“"+names.join(", ")+"” tercatat selesai "+doneArr.length+" kali, pada:\n"+list(doneArr);
 }
 function qaServis(q){
-  const keys=qaKeys(q), low=q.toLowerCase();
+  const low=q.toLowerCase();
   if(!services.length) return "Belum ada catatan servis sama sekali. Tambahkan dulu catatan servisnya ya.";
+  const keys=qaKeys(q).filter(w=>!["ganti","servis","service","motor","mobil","kendaraan"].includes(w));
   const vehWords=[...new Set(services.flatMap(s=>qaNorm(s.vname)))];
-  const vehKeys=keys.filter(k=>vehWords.some(w=>w.includes(k)||k.includes(w)));
+  const vehKeys=keys.filter(k=>vehWords.some(w=>qaWord(k,w)));
   const detKeys=keys.filter(k=>!vehKeys.includes(k));
   let hits=services.filter(s=>{
-    const vOk=!vehKeys.length||vehKeys.some(k=>qaNorm(s.vname).some(w=>w.includes(k)||k.includes(w)));
-    const dOk=!detKeys.length||detKeys.some(k=>qaNorm((s.details||"")+" "+(s.note||"")).some(w=>w.includes(k)||k.includes(w)));
+    const vOk=!vehKeys.length||vehKeys.every(k=>qaNorm(s.vname).some(w=>qaWord(k,w)));
+    const dOk=!detKeys.length||detKeys.every(k=>qaNorm((s.details||"")+" "+(s.note||"")).some(w=>qaWord(k,w)));
     return vOk&&dOk;
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  if(!hits.length) return "Aku tidak menemukan catatan servis yang cocok. Kendaraan tercatat: "+[...new Set(services.map(s=>s.vname))].join(", ")+".";
+  if(!hits.length) return "Aku tidak menemukan catatan servis yang cocok dengan “"+(keys.join(" ")||q)+"”, jadi aku tidak mau mengarang.\nKendaraan tercatat: "+[...new Set(services.map(s=>s.vname))].join(", ")+".\nServis yang pernah dicatat: "+[...new Set(services.map(s=>s.details).filter(Boolean))].slice(0,8).join(", ")+".";
   const line=s=>"• "+qaFmt(s.date)+" — "+s.vname+": "+(s.details||"servis")+(s.km?" (KM "+Number(s.km).toLocaleString("id-ID")+")":"")+(s.place?" di "+s.place:"");
   if(/berapa/.test(low)) return "Ada "+hits.length+" catatan servis yang cocok, terakhir "+qaFmt(hits[0].date)+".";
   if(/terakhir/.test(low)) return "Terakhir: "+line(hits[0]).slice(2)+".";
@@ -1014,7 +1031,12 @@ function askQna(){
 }
 document.getElementById("qnaAskBtn").onclick=askQna;
 document.getElementById("qnaInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();askQna();}});
-document.querySelectorAll("[data-qna-ex]").forEach(b=>b.onclick=()=>{document.getElementById("qnaInput").value=b.dataset.qnaEx;askQna();});
+
+const qnaIn=document.getElementById("qnaInput"),qnaX=document.getElementById("qnaClear");
+const qnaPaintX=()=>{qnaX.style.display=qnaIn.value?"flex":"none";};
+qnaIn.addEventListener("input",qnaPaintX);
+qnaX.onclick=()=>{qnaIn.value="";qnaPaintX();qnaIn.focus();};
+document.querySelectorAll("[data-qna-ex]").forEach(b=>b.onclick=()=>{document.getElementById("qnaInput").value=b.dataset.qnaEx;qnaPaintX();askQna();});
 </script>
 </body>
 </html>
