@@ -162,6 +162,19 @@ html[data-theme="light"] header{background:rgba(247,254,231,.85)!important}
 html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{background:rgba(255,255,255,.8)!important}
 html[data-theme="light"] dialog{background:#f7fee7!important}
 </style>
+<dialog id="dlgQna" style="border:none;border-radius:18px;padding:22px;max-width:min(520px,92vw);width:100%">
+  <h3 id="qnaTitle" style="margin:0 0 12px">🤖 QnA AI</h3>
+  <div style="display:flex;gap:8px">
+    <input id="qnaInput" style="flex:1;padding:12px;border:1px solid var(--border);border-radius:12px;font:inherit" placeholder="Tulis pertanyaanmu…">
+    <button class="btn primary" id="qnaAskBtn" type="button">Tanya</button>
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+    <button class="icon-btn" type="button" data-qna-ex="kapan saja saya tidak luluran">kapan saja saya tidak luluran</button>
+    <button class="icon-btn" type="button" data-qna-ex="terakhir saya ganti oli motor nmax kapan">terakhir ganti oli nmax kapan</button>
+  </div>
+  <div id="qnaAnswer" style="margin-top:14px;line-height:1.65;white-space:pre-line"></div>
+  <form method="dialog" style="margin-top:16px;text-align:right"><button class="btn" type="submit">Tutup</button></form>
+</dialog>
 <script>
 (function(){
   if(localStorage.getItem("fgzTheme")!=="dark")document.documentElement.setAttribute("data-theme","light");
@@ -226,6 +239,7 @@ html[data-theme="light"] dialog{background:#f7fee7!important}
     <button class="btn" id="tabServis" style="flex:1">&#128295; Agenda Servis</button>
   </div>
   <div id="harianView">
+  <button class="btn primary" id="qnaHarianBtn" type="button" style="width:100%;margin-bottom:12px">🤖 QnA AI — Tanya Agenda Harian</button>
   <div class="spot-card" id="spotCard">
     <div class="spot-label">&#10024; Kilas Balik Harian &middot; berganti acak tiap 5 detik</div>
     <div class="spot-body" id="spotBody"><div class="spot-title">Memuat agenda…</div></div>
@@ -257,6 +271,7 @@ html[data-theme="light"] dialog{background:#f7fee7!important}
   <button class="btn" id="addDailyBtn" style="margin-top:8px">+ Tambah kegiatan tanggal ini</button>
   </div>
   <div id="servisView" hidden>
+    <button class="btn primary" id="qnaServisBtn" type="button" style="width:100%;margin-bottom:12px">🤖 QnA AI — Tanya Agenda Servis</button>
     <div class="spot-card" id="svcSpotCard">
       <div class="spot-label">&#128295; Kilas Balik Servis &middot; berganti acak tiap 5 detik</div>
       <div class="spot-body" id="svcSpotBody"><div class="spot-title">Memuat riwayat servis\u2026</div></div>
@@ -929,6 +944,79 @@ renderServices();
     paintNotif();
   });
 })();
+// ===== QnA AI (jawab dari data sendiri) =====
+const QA_STOP=new Set("kapan saja saya aku tidak belum pernah terakhir berapa kali apa yang di ke dari dan atau ini itu ada dong ya tolong kasih tau tahu info tentang ganti servis service motor mobil kendaraan terakhirnya kapan".split(" "));
+const qaNorm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean);
+const qaKeys=q=>qaNorm(q).filter(w=>!QA_STOP.has(w)&&w.length>2);
+const qaFmt=k=>{const[a,b,c]=k.split("-");return new Date(+a,+b-1,+c).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});};
+function qaHarian(q){
+  const keys=qaKeys(q), low=q.toLowerCase();
+  if(!keys.length) return "Sebutkan nama kegiatannya ya, contoh: “kapan saja saya tidak luluran?” atau “terakhir saya olahraga kapan?”";
+  const match=t=>{const n=qaNorm(t);return keys.some(k=>n.some(w=>w.includes(k)||k.includes(w)));};
+  const routine=items.filter(x=>match(x.title+" "+(x.category||"")+" "+(x.note||"")));
+  const dailyHits=[];
+  Object.keys(daily||{}).forEach(k=>{(daily[k]||[]).forEach(e=>{if(match(e.title))dailyHits.push({date:k,title:e.title,done:!!e.done});});});
+  if(!routine.length&&!dailyHits.length) return "Aku tidak menemukan kegiatan yang cocok dengan kata “"+keys.join(" ")+"” di agenda harianmu. Coba pakai nama kegiatan persis seperti yang kamu input.";
+  const names=[...new Set([...routine.map(x=>x.title),...dailyHits.map(x=>x.title)])];
+  const doneDates=new Set(), notDates=new Set();
+  routine.forEach(x=>{
+    const recKeys=[...Object.keys(done||{}),...Object.keys(daily||{})].sort();
+    const start=recKeys[0]||todayKey();
+    let d=new Date(start+"T00:00:00"); const end=new Date(todayKey()+"T00:00:00");
+    while(d<=end){const k=fmtKey(d);
+      if((x.days||[]).includes(d.getDay())){ if((done[k]||[]).includes(x.id)) doneDates.add(k); else if(k<todayKey()) notDates.add(k); }
+      d.setDate(d.getDate()+1);}
+  });
+  dailyHits.forEach(h=>{h.done?doneDates.add(h.date):notDates.add(h.date);});
+  const doneArr=[...doneDates].sort(), notArr=[...notDates].filter(k=>!doneDates.has(k)).sort();
+  const list=a=>a.slice(-15).map(k=>"• "+qaFmt(k)).join("\n")+(a.length>15?"\n…dan "+(a.length-15)+" tanggal lainnya":"");
+  if(/tidak|belum|skip|bolos|lewat/.test(low)){
+    if(!notArr.length) return "Untuk “"+names.join(", ")+"”: tidak ada tanggal tercatat kamu melewatkannya. Mantap! ✅";
+    return "Kamu tidak melakukan “"+names.join(", ")+"” pada "+notArr.length+" tanggal tercatat:\n"+list(notArr);
+  }
+  if(/terakhir/.test(low)){
+    if(!doneArr.length) return "“"+names.join(", ")+"” belum pernah tercatat selesai di agendamu.";
+    return "Terakhir kamu melakukan “"+names.join(", ")+"” pada "+qaFmt(doneArr[doneArr.length-1])+".";
+  }
+  if(/berapa/.test(low)) return "“"+names.join(", ")+"” tercatat selesai "+doneArr.length+" kali"+(doneArr.length?", terakhir "+qaFmt(doneArr[doneArr.length-1]):"")+".";
+  if(!doneArr.length) return "“"+names.join(", ")+"” ada di agendamu tapi belum pernah tercatat selesai.";
+  return "“"+names.join(", ")+"” tercatat selesai "+doneArr.length+" kali, pada:\n"+list(doneArr);
+}
+function qaServis(q){
+  const keys=qaKeys(q), low=q.toLowerCase();
+  if(!services.length) return "Belum ada catatan servis sama sekali. Tambahkan dulu catatan servisnya ya.";
+  const vehWords=[...new Set(services.flatMap(s=>qaNorm(s.vname)))];
+  const vehKeys=keys.filter(k=>vehWords.some(w=>w.includes(k)||k.includes(w)));
+  const detKeys=keys.filter(k=>!vehKeys.includes(k));
+  let hits=services.filter(s=>{
+    const vOk=!vehKeys.length||vehKeys.some(k=>qaNorm(s.vname).some(w=>w.includes(k)||k.includes(w)));
+    const dOk=!detKeys.length||detKeys.some(k=>qaNorm((s.details||"")+" "+(s.note||"")).some(w=>w.includes(k)||k.includes(w)));
+    return vOk&&dOk;
+  }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  if(!hits.length) return "Aku tidak menemukan catatan servis yang cocok. Kendaraan tercatat: "+[...new Set(services.map(s=>s.vname))].join(", ")+".";
+  const line=s=>"• "+qaFmt(s.date)+" — "+s.vname+": "+(s.details||"servis")+(s.km?" (KM "+Number(s.km).toLocaleString("id-ID")+")":"")+(s.place?" di "+s.place:"");
+  if(/berapa/.test(low)) return "Ada "+hits.length+" catatan servis yang cocok, terakhir "+qaFmt(hits[0].date)+".";
+  if(/terakhir/.test(low)) return "Terakhir: "+line(hits[0]).slice(2)+".";
+  return "Ada "+hits.length+" catatan servis yang cocok:\n"+hits.slice(0,10).map(line).join("\n")+(hits.length>10?"\n…dan "+(hits.length-10)+" lainnya":"");
+}
+function openQna(mode){
+  const dlg=document.getElementById("dlgQna");
+  document.getElementById("qnaTitle").textContent=mode==="servis"?"🤖 QnA AI — Agenda Servis":"🤖 QnA AI — Agenda Harian";
+  document.getElementById("qnaInput").placeholder=mode==="servis"?"cth. terakhir saya ganti oli motor nmax kapan?":"cth. kapan saja saya tidak luluran?";
+  document.getElementById("qnaAnswer").textContent="Tanya apa saja tentang data "+(mode==="servis"?"servismu":"agenda harianmu")+", aku jawab dari catatanmu sendiri.";
+  dlg.dataset.mode=mode; dlg.showModal();
+  setTimeout(()=>document.getElementById("qnaInput").focus(),50);
+}
+document.getElementById("qnaHarianBtn").onclick=()=>openQna("harian");
+document.getElementById("qnaServisBtn").onclick=()=>openQna("servis");
+function askQna(){
+  const dlg=document.getElementById("dlgQna"), q=document.getElementById("qnaInput").value.trim();
+  if(!q)return;
+  document.getElementById("qnaAnswer").textContent=dlg.dataset.mode==="servis"?qaServis(q):qaHarian(q);
+}
+document.getElementById("qnaAskBtn").onclick=askQna;
+document.getElementById("qnaInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();askQna();}});
+document.querySelectorAll("[data-qna-ex]").forEach(b=>b.onclick=()=>{document.getElementById("qnaInput").value=b.dataset.qnaEx;askQna();});
 </script>
 </body>
 </html>
