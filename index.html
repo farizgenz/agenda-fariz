@@ -239,7 +239,6 @@ html[data-theme="light"] dialog{background:#f7fee7!important}
     <button class="btn" id="tabServis" style="flex:1">&#128295; Agenda Servis</button>
   </div>
   <div id="harianView">
-  <button class="btn primary" id="qnaHarianBtn" type="button" style="width:100%;margin-bottom:12px">🤖 QnA AI — Tanya Agenda Harian</button>
   <div class="spot-card" id="spotCard">
     <div class="spot-label">&#10024; Kilas Balik Harian &middot; berganti acak tiap 5 detik</div>
     <div class="spot-body" id="spotBody"><div class="spot-title">Memuat agenda…</div></div>
@@ -271,7 +270,6 @@ html[data-theme="light"] dialog{background:#f7fee7!important}
   <button class="btn" id="addDailyBtn" style="margin-top:8px">+ Tambah kegiatan tanggal ini</button>
   </div>
   <div id="servisView" hidden>
-    <button class="btn primary" id="qnaServisBtn" type="button" style="width:100%;margin-bottom:12px">🤖 QnA AI — Tanya Agenda Servis</button>
     <div class="spot-card" id="svcSpotCard">
       <div class="spot-label">&#128295; Kilas Balik Servis &middot; berganti acak tiap 5 detik</div>
       <div class="spot-body" id="svcSpotBody"><div class="spot-title">Memuat riwayat servis\u2026</div></div>
@@ -289,6 +287,7 @@ html[data-theme="light"] dialog{background:#f7fee7!important}
   </div>
 </main>
 <footer>Agenda Fariz &middot; Perubahan tersimpan otomatis di browser ini</footer>
+<button id="qnaFab" class="gated" type="button" style="position:fixed;right:18px;bottom:92px;z-index:61;border:none;border-radius:999px;padding:13px 20px;font-size:15px;font-weight:700;cursor:pointer;background:linear-gradient(90deg,#0a7a2e,#17b845,#a3e635,#fef9c3,#17b845,#0a7a2e);background-size:260% 100%;color:#04150a;box-shadow:0 10px 28px rgba(10,90,40,.45)">🤖 QnA AI</button>
 <button id="addBtn" class="gated">+ Tambah Agenda</button>
 
 <dialog id="dlg">
@@ -1007,8 +1006,7 @@ function openQna(mode){
   dlg.dataset.mode=mode; dlg.showModal();
   setTimeout(()=>document.getElementById("qnaInput").focus(),50);
 }
-document.getElementById("qnaHarianBtn").onclick=()=>openQna("harian");
-document.getElementById("qnaServisBtn").onclick=()=>openQna("servis");
+document.getElementById("qnaFab").onclick=()=>openQna(document.getElementById("servisView").hidden?"harian":"servis");
 function askQna(){
   const dlg=document.getElementById("dlgQna"), q=document.getElementById("qnaInput").value.trim();
   if(!q)return;
