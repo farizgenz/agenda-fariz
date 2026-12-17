@@ -999,16 +999,60 @@ const qaStem=w=>w.replace(/(nya|lah|kah)$/,"").replace(/(kan|an|i)$/,"");
 const qaKeys=q=>qaNorm(q).filter(w=>!QA_STOP.has(w)&&w.length>2);
 const qaFmt=k=>{const[a,b,c]=k.split("-");return new Date(+a,+b-1,+c).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});};
 // kata cocok hanya jika sama persis / akar kata sama / awalan panjang (>=5 huruf), bukan potongan acak
-const qaWord=(k,w)=>k===w||qaStem(k)===qaStem(w)||(k.length>=5&&w.startsWith(k))||(w.length>=5&&k.startsWith(w));
+let qaWord=(k,w)=>k===w||qaStem(k)===qaStem(w)||(k.length>=5&&w.startsWith(k))||(w.length>=5&&k.startsWith(w));
 // semua kata kunci harus cocok dalam satu judul (AND), skor = jumlah kata judul yang cocok
 function qaScore(keys,text){const words=qaNorm(text);let hit=0;for(const k of keys){if(words.some(w=>qaWord(k,w)))hit++;else return -1;}return hit;}
+
+// ===== QnA canggih: typo, singkatan, kata mirip, sinonim =====
+function qaLev(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>3)return 99;
+const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);
+for(let j=0;j<=n;j++)d[0][j]=j;
+for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)
+d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+return d[m][n];}
+const QA_SYN={olahraga:["olahraga","senam","lari","joging","jogging","workout","gym","fitness","pushup","situp","bersepeda","sepeda","renang","jalan"],
+mandi:["mandi","keramas"],makan:["makan","sarapan","lunch","dinner"],
+minum:["minum","ngopi","kopi","teh"],tidur:["tidur","istirahat","rebahan"],
+kerja:["kerja","kantor","lembur"],belajar:["belajar","ngaji","membaca","baca"],
+ibadah:["ibadah","sholat","shalat","salat","sembahyang","mengaji","ngaji","dzikir","zikir"],
+bersih:["bersih","bersihkan","menyapu","sapu","mengepel","pel","cuci","mencuci","nyuci"],
+oli:["oli","pelumas"],ban:["ban","roda"],aki:["aki","baterai","accu"],
+rem:["rem","kampas"],mesin:["mesin","tune","tuneup"]};
+function qaSynExpand(keys){const out=new Set(keys);
+keys.forEach(k=>{Object.values(QA_SYN).forEach(group=>{
+if(group.some(w=>w===k||qaLev(k,w)<=(k.length>=6?2:1)))group.forEach(w=>out.add(w));});});
+return [...out];}
+const qaWordBase=qaWord;
+qaWord=(k,w)=>{
+if(qaWordBase(k,w))return true;
+const a=qaStem(k),b=qaStem(w);
+if(a.length>=4&&b.length>=4){
+if(a.includes(b)||b.includes(a))return true;
+const dist=qaLev(a,b);
+if(dist<=(Math.min(a.length,b.length)>=7?2:1))return true;
+if(a[0]===b[0]&&qaLev(a.slice(1),b.slice(1))<=1)return true;
+}
+return false;};
+function qaScoreFuzzy(keys,text){const words=qaNorm(text);let hit=0;
+for(const k of keys){if(words.some(w=>qaWord(k,w)))hit++;}
+return hit;}
+
 function qaHarian(q){
   const keys=qaKeys(q), low=q.toLowerCase();
   if(!keys.length) return "Sebutkan nama kegiatannya ya, contoh: “kapan saja saya tidak luluran?” atau “terakhir saya olahraga kapan?”";
   // kandidat: kegiatan rutin + kegiatan per tanggal, hanya yang SEMUA kata kuncinya cocok di judul
-  const routine=items.map(x=>({x,sc:qaScore(keys,x.title)})).filter(o=>o.sc>=0).map(o=>o.x);
+  const ekeys=qaSynExpand(keys);
+  let routine=items.map(x=>({x,sc:qaScore(ekeys,x.title)})).filter(o=>o.sc>=0).map(o=>o.x);
   const dailyHits=[];
-  Object.keys(daily||{}).forEach(k=>{(daily[k]||[]).forEach(e=>{if(qaScore(keys,e.title)>=0)dailyHits.push({date:k,title:e.title,done:!!e.done});});});
+  Object.keys(daily||{}).forEach(k=>{(daily[k]||[]).forEach(e=>{if(qaScore(ekeys,e.title)>=0)dailyHits.push({date:k,title:e.title,done:!!e.done});});});
+  if(!routine.length&&!dailyHits.length){
+    const cand=[...items.map(x=>({title:x.title,x})),...Object.entries(daily||{}).flatMap(([k,arr])=>(arr||[]).map(e=>({title:e.title,date:k,done:!!e.done})))];
+    const scored=cand.map(c=>({...c,sc:qaScoreFuzzy(ekeys,c.title)})).filter(c=>c.sc>0).sort((a,b)=>b.sc-a.sc);
+    const best=scored.length?scored[0].sc:0;
+    if(best>0&&best>=Math.ceil(keys.length/2)){
+      scored.filter(c=>c.sc===best).forEach(c=>{if(c.x&&!routine.includes(c.x))routine.push(c.x);else if(c.date)dailyHits.push({date:c.date,title:c.title,done:c.done});});
+    }
+  }
   if(!routine.length&&!dailyHits.length){
     const all=[...new Set([...items.map(x=>x.title),...Object.values(daily||{}).flat().map(e=>e.title)])];
     return "Aku tidak menemukan kegiatan “"+keys.join(" ")+"” di agenda harianmu, jadi aku tidak mau mengarang jawaban.\nKegiatan yang tercatat: "+(all.slice(0,12).join(", ")||"belum ada")+".\nCoba tanya pakai nama kegiatan persis seperti itu.";
@@ -1046,7 +1090,7 @@ function qaHarian(q){
 function qaServis(q){
   const low=q.toLowerCase();
   if(!services.length) return "Belum ada catatan servis sama sekali. Tambahkan dulu catatan servisnya ya.";
-  const keys=qaKeys(q).filter(w=>!["ganti","servis","service","motor","mobil","kendaraan"].includes(w));
+  const keys=qaSynExpand(qaKeys(q).filter(w=>!["ganti","servis","service","motor","mobil","kendaraan"].includes(w)));
   const vehWords=[...new Set(services.flatMap(s=>qaNorm(s.vname)))];
   const vehKeys=keys.filter(k=>vehWords.some(w=>qaWord(k,w)));
   const detKeys=keys.filter(k=>!vehKeys.includes(k));
