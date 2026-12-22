@@ -242,7 +242,7 @@ html[data-theme="light"] body::after{background:radial-gradient(circle at 60% 40
 html[data-theme="light"] .bg-anim::before{background:radial-gradient(circle at 35% 35%,rgba(254,249,195,.95),rgba(190,242,100,.6) 45%,rgba(134,239,172,.35) 65%,transparent 75%)}
 html[data-theme="light"] .bg-anim::after{background:radial-gradient(circle at 60% 40%,rgba(167,243,208,.9),rgba(110,231,183,.55) 50%,rgba(220,252,231,.3) 68%,transparent 78%)}
 </style>
-</head>
+<style id="ikonSimetrisCss">button{display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1}button>*{flex:none}</style></head>
 <body class="locked">
 <div class="bg-anim"></div>
 <header><div class="wrap">
@@ -1010,7 +1010,7 @@ for(let j=0;j<=n;j++)d[0][j]=j;
 for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)
 d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
 return d[m][n];}
-const QA_SYN={olahraga:["olahraga","senam","lari","joging","jogging","workout","gym","fitness","pushup","situp","bersepeda","sepeda","renang","jalan"],
+const QA_SYN={olahraga:["olahraga","senam","lari","joging","jogging","workout","gym","fitness","pushup","situp","bersepeda","sepeda","jalan"],
 mandi:["mandi","keramas"],makan:["makan","sarapan","lunch","dinner"],
 minum:["minum","ngopi","kopi","teh"],tidur:["tidur","istirahat","rebahan"],
 kerja:["kerja","kantor","lembur"],belajar:["belajar","ngaji","membaca","baca"],
@@ -1018,10 +1018,15 @@ ibadah:["ibadah","sholat","shalat","salat","sembahyang","mengaji","ngaji","dziki
 bersih:["bersih","bersihkan","menyapu","sapu","mengepel","pel","cuci","mencuci","nyuci"],
 oli:["oli","pelumas"],ban:["ban","roda"],aki:["aki","baterai","accu"],
 rem:["rem","kampas"],mesin:["mesin","tune","tuneup"]};
-function qaSynExpand(keys){const out=new Set(keys);
-keys.forEach(k=>{Object.values(QA_SYN).forEach(group=>{
-if(group.some(w=>w===k||qaLev(k,w)<=(k.length>=6?2:1)))group.forEach(w=>out.add(w));});});
-return [...out];}
+function qaSynGroups(keys){return keys.map(k=>{const alts=new Set([k]);
+Object.values(QA_SYN).forEach(group=>{
+if(group.some(w=>w===k||qaLev(k,w)<=(k.length>=6?2:1)))group.forEach(w=>alts.add(w));});
+return [...alts];});}
+function qaGroupHit(alts,words){return alts.some(a=>words.some(w=>qaWord(a,w)));}
+function qaScoreGroups(groups,text){const words=qaNorm(text);let hit=0;
+for(const g of groups){if(qaGroupHit(g,words))hit++;else return -1;}return hit;}
+function qaScoreFuzzyGroups(groups,text){const words=qaNorm(text);let hit=0;
+for(const g of groups){if(qaGroupHit(g,words))hit++;}return hit;}
 const qaWordBase=qaWord;
 qaWord=(k,w)=>{
 if(qaWordBase(k,w))return true;
@@ -1041,15 +1046,16 @@ function qaHarian(q){
   const keys=qaKeys(q), low=q.toLowerCase();
   if(!keys.length) return "Sebutkan nama kegiatannya ya, contoh: “kapan saja saya tidak luluran?” atau “terakhir saya olahraga kapan?”";
   // kandidat: kegiatan rutin + kegiatan per tanggal, hanya yang SEMUA kata kuncinya cocok di judul
-  const ekeys=qaSynExpand(keys);
-  let routine=items.map(x=>({x,sc:qaScore(ekeys,x.title)})).filter(o=>o.sc>=0).map(o=>o.x);
+  const egroups=qaSynGroups(keys);
+  let routine=items.map(x=>({x,sc:qaScoreGroups(egroups,x.title)})).filter(o=>o.sc>=0).map(o=>o.x);
   const dailyHits=[];
-  Object.keys(daily||{}).forEach(k=>{(daily[k]||[]).forEach(e=>{if(qaScore(ekeys,e.title)>=0)dailyHits.push({date:k,title:e.title,done:!!e.done});});});
+  Object.keys(daily||{}).forEach(k=>{(daily[k]||[]).forEach(e=>{if(qaScoreGroups(egroups,e.title)>=0)dailyHits.push({date:k,title:e.title,done:!!e.done});});});
   if(!routine.length&&!dailyHits.length){
     const cand=[...items.map(x=>({title:x.title,x})),...Object.entries(daily||{}).flatMap(([k,arr])=>(arr||[]).map(e=>({title:e.title,date:k,done:!!e.done})))];
-    const scored=cand.map(c=>({...c,sc:qaScoreFuzzy(ekeys,c.title)})).filter(c=>c.sc>0).sort((a,b)=>b.sc-a.sc);
+    const scored=cand.map(c=>({...c,sc:qaScoreFuzzyGroups(egroups,c.title)})).filter(c=>c.sc>0).sort((a,b)=>b.sc-a.sc);
     const best=scored.length?scored[0].sc:0;
-    if(best>0&&best>=Math.ceil(keys.length/2)){
+    const need=keys.length<=2?keys.length:keys.length-1;
+    if(best>0&&best>=need){
       scored.filter(c=>c.sc===best).forEach(c=>{if(c.x&&!routine.includes(c.x))routine.push(c.x);else if(c.date)dailyHits.push({date:c.date,title:c.title,done:c.done});});
     }
   }
@@ -1090,13 +1096,14 @@ function qaHarian(q){
 function qaServis(q){
   const low=q.toLowerCase();
   if(!services.length) return "Belum ada catatan servis sama sekali. Tambahkan dulu catatan servisnya ya.";
-  const keys=qaSynExpand(qaKeys(q).filter(w=>!["ganti","servis","service","motor","mobil","kendaraan"].includes(w)));
+  const keys=qaKeys(q).filter(w=>!["ganti","servis","service","motor","mobil","kendaraan"].includes(w));
+  const egroups=qaSynGroups(keys);
   const vehWords=[...new Set(services.flatMap(s=>qaNorm(s.vname)))];
-  const vehKeys=keys.filter(k=>vehWords.some(w=>qaWord(k,w)));
-  const detKeys=keys.filter(k=>!vehKeys.includes(k));
+  const vehGroups=egroups.filter(g=>qaGroupHit(g,vehWords));
+  const detGroups=egroups.filter(g=>!vehGroups.includes(g));
   let hits=services.filter(s=>{
-    const vOk=!vehKeys.length||vehKeys.every(k=>qaNorm(s.vname).some(w=>qaWord(k,w)));
-    const dOk=!detKeys.length||detKeys.every(k=>qaNorm((s.details||"")+" "+(s.note||"")).some(w=>qaWord(k,w)));
+    const vOk=!vehGroups.length||vehGroups.every(g=>qaGroupHit(g,qaNorm(s.vname)));
+    const dOk=!detGroups.length||detGroups.every(g=>qaGroupHit(g,qaNorm((s.details||"")+" "+(s.note||""))));
     return vOk&&dOk;
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   if(!hits.length) return "Aku tidak menemukan catatan servis yang cocok dengan “"+(keys.join(" ")||q)+"”, jadi aku tidak mau mengarang.\nKendaraan tercatat: "+[...new Set(services.map(s=>s.vname))].join(", ")+".\nServis yang pernah dicatat: "+[...new Set(services.map(s=>s.details).filter(Boolean))].slice(0,8).join(", ")+".";
