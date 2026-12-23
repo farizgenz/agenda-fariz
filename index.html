@@ -651,8 +651,14 @@ if(cloudDb){
     const em=document.getElementById("authEmail").value.trim(), pw=document.getElementById("authPass").value;
     auth.createUserWithEmailAndPassword(em,pw).catch(e=>{document.getElementById("authMsg").textContent=authError(e);});
   });
+  auth.getRedirectResult().catch(e=>{document.getElementById("authMsg").textContent=authError(e);});
   document.getElementById("googleBtn").addEventListener("click",()=>{
-    auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>{document.getElementById("authMsg").textContent=authError(e);});
+    const provider=new firebase.auth.GoogleAuthProvider();
+    if(/;\s*wv\)/.test(navigator.userAgent)){auth.signInWithRedirect(provider);return;}
+    auth.signInWithPopup(provider).catch(e=>{
+      if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/popup-closed-by-user"||e.code==="auth/cancelled-popup-request")){auth.signInWithRedirect(provider);return;}
+      document.getElementById("authMsg").textContent=authError(e);
+    });
   });
   document.getElementById("logoutBtn").addEventListener("click",()=>auth.signOut());
   auth.onAuthStateChanged(user=>{
