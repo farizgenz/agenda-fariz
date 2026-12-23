@@ -1210,5 +1210,5 @@ function pasang(){
 setInterval(pasang,700);
 })();
 </script>
-<script id="pindahProfilAgenda">setInterval(function(){var b=document.getElementById("logoutBtn");var n=document.getElementById("hdrNotif");if(b&&n&&b.parentNode!==n.parentNode){n.parentNode.appendChild(b.parentNode&&b.parentNode.tagName==="SPAN"?b.parentNode:b);}var st=document.getElementById("syncStatus");if(st)st.style.display="none";},700);</script></body>
+<script id="pindahProfilAgenda">setInterval(function(){var b=document.getElementById("logoutBtn");if(b)b.style.display=b.dataset.profil?"inline-flex":"none";var n=document.getElementById("hdrNotif");if(b&&n&&b.parentNode!==n.parentNode){n.parentNode.appendChild(b.parentNode&&b.parentNode.tagName==="SPAN"?b.parentNode:b);}var st=document.getElementById("syncStatus");if(st)st.style.display="none";},700);</script></body>
 </html>
