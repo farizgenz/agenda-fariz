@@ -270,6 +270,7 @@ html[data-theme="light"] .bg-anim::after{background:radial-gradient(circle at 60
         <button class="auth-btn-main" id="loginBtn" type="button">&#128275; Masuk</button>
         <button class="auth-btn-reg" id="registerBtn" type="button">&#128221; Daftar</button>
       </div>
+      <button id="resetPassBtn" type="button" style="background:none;border:none;color:#fde68a;font-size:.85rem;font-weight:600;cursor:pointer;padding:8px 4px 0;text-decoration:underline">Lupa password / akun Google belum punya password?</button>
       <div class="auth-divider">atau</div>
       <button class="auth-btn-google" id="googleBtn" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>Masuk / Daftar dengan Google</button>
       <div id="authMsg" style="font-size:.88rem;margin-top:8px;color:#fca5a5"></div>
@@ -638,7 +639,7 @@ function applyCloudData(d){
   render(); showSpot(); if(typeof renderServices==="function") renderServices();
 }
 function authError(e){
-  const map={"auth/invalid-email":"Format email tidak valid.","auth/user-not-found":"Akun tidak ditemukan, coba klik Daftar dulu.","auth/wrong-password":"Password salah.","auth/invalid-credential":"Email atau password salah.","auth/email-already-in-use":"Email sudah terdaftar, silakan langsung Masuk.","auth/weak-password":"Password terlalu lemah, minimal 6 karakter.","auth/unauthorized-domain":"Domain web ini belum diizinkan di Firebase. Tambahkan farizgenz.github.io di Authentication > Settings > Authorized domains.","auth/popup-closed-by-user":"Jendela login Google ditutup sebelum selesai."};
+  const map={"auth/invalid-email":"Format email tidak valid.","auth/user-not-found":"Akun tidak ditemukan, coba klik Daftar dulu.","auth/wrong-password":"Password salah.","auth/invalid-credential":"Email atau password salah.","auth/email-already-in-use":"Email sudah terdaftar, silakan langsung Masuk.","auth/weak-password":"Password terlalu lemah, minimal 6 karakter.","auth/unauthorized-domain":"Domain web ini belum diizinkan di Firebase. Tambahkan farizgenz.github.io di Authentication > Settings > Authorized domains.","auth/popup-closed-by-user":"Jendela login Google ditutup sebelum selesai, coba lagi.","auth/operation-not-allowed":"Login Google belum diaktifkan di Firebase (Authentication > Sign-in method > Google).","auth/network-request-failed":"Koneksi bermasalah, periksa internet lalu coba lagi.","auth/web-storage-unsupported":"Browser memblokir penyimpanan login, izinkan cookie/storage lalu coba lagi.","auth/too-many-requests":"Terlalu banyak percobaan, tunggu sebentar lalu coba lagi."};
   return map[e.code]||("Gagal: "+e.message);
 }
 if(cloudDb){
@@ -651,13 +652,28 @@ if(cloudDb){
     const em=document.getElementById("authEmail").value.trim(), pw=document.getElementById("authPass").value;
     auth.createUserWithEmailAndPassword(em,pw).catch(e=>{document.getElementById("authMsg").textContent=authError(e);});
   });
+  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
   auth.getRedirectResult().catch(e=>{document.getElementById("authMsg").textContent=authError(e);});
+  document.getElementById("resetPassBtn").addEventListener("click",()=>{
+    const em=document.getElementById("authEmail").value.trim();
+    const m=document.getElementById("authMsg");
+    if(!em){m.textContent="Isi email dulu, lalu klik Lupa password lagi.";return;}
+    auth.sendPasswordResetEmail(em).then(()=>{m.style.color="#4ade80";m.textContent="Link buat password terkirim ke "+em+". Buka email itu, buat password, lalu Masuk di sini pakai email + password tersebut (akun dan datanya sama).";}).catch(e=>{m.style.color="#fca5a5";m.textContent=authError(e);});
+  });
   document.getElementById("googleBtn").addEventListener("click",()=>{
+    const m=document.getElementById("authMsg"); m.style.color="#fca5a5";
+    // Google memblokir login OAuth di dalam WebView aplikasi (error disallowed_useragent),
+    // jadi di APK jangan dicoba: arahkan ke email+password atau browser Chrome.
+    if(/;\s*wv\)|farizgenzApp|ReligizzApp/.test(navigator.userAgent)){
+      m.textContent="Login Google tidak bisa di dalam aplikasi (diblokir Google). Masuk pakai email + password di atas, atau buka farizgenz.github.io/agenda-fariz di Chrome lalu login Google di sana. Akun Google yang belum punya password: isi email lalu klik \u201cLupa password\u201d.";
+      return;
+    }
     const provider=new firebase.auth.GoogleAuthProvider();
-    if(/;\s*wv\)/.test(navigator.userAgent)){auth.signInWithRedirect(provider);return;}
-    auth.signInWithPopup(provider).catch(e=>{
-      if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/popup-closed-by-user"||e.code==="auth/cancelled-popup-request")){auth.signInWithRedirect(provider);return;}
-      document.getElementById("authMsg").textContent=authError(e);
+    m.style.color="#fde68a"; m.textContent="Membuka login Google\u2026";
+    auth.signInWithPopup(provider).then(()=>{m.textContent="";}).catch(e=>{
+      m.style.color="#fca5a5";
+      if(e&&e.code==="auth/popup-blocked"){m.textContent="Popup diblokir browser, mengalihkan ke login Google\u2026";auth.signInWithRedirect(provider).catch(e2=>{m.textContent=authError(e2);});return;}
+      m.textContent=authError(e);
     });
   });
   document.getElementById("logoutBtn").addEventListener("click",()=>auth.signOut());
